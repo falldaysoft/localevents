@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from events.forms import INPUT_CLASS, PlaceFieldsMixin
+from events.forms import INPUT_CLASS, KeywordsField, PlaceFieldsMixin
 from events.models import Category
 
 # How many blank date rows to offer beyond the ones already filled in. Two is
@@ -113,6 +113,8 @@ class EventDraftForm(PlaceFieldsMixin, forms.Form):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+
+    keywords = KeywordsField()
 
     source_url = forms.URLField(
         required=False, widget=forms.URLInput(attrs={"class": INPUT_CLASS})

@@ -152,10 +152,17 @@ class EventFilter:
         if self.venue:
             queryset = queryset.filter(venue__slug=self.venue)
         if self.query:
+            # Keywords are where "pottery" finds the Potter's Guild sale: a
+            # substring match only ever finds the words a listing uses, so the
+            # other words for it are written down at ingestion (see
+            # events.keywords). Category names are included for the same
+            # reason: a reader typing "music" means the category.
             queryset = queryset.filter(
                 Q(title__icontains=self.query)
                 | Q(summary__icontains=self.query)
                 | Q(description__icontains=self.query)
+                | Q(keywords__icontains=self.query)
+                | Q(categories__name__icontains=self.query)
                 | Q(venue__name__icontains=self.query)
                 | Q(organizer__name__icontains=self.query)
             )

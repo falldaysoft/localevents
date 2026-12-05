@@ -14,6 +14,8 @@ from datetime import datetime
 
 from bs4 import BeautifulSoup
 
+from events.keywords import clean_keywords
+
 from .schemas import EventDraft, ExtractedOccurrence
 
 logger = logging.getLogger("enrichment.structured")
@@ -143,6 +145,14 @@ def _occurrences_for(title, nodes):
     return sorted(occurrences, key=lambda o: o.start)
 
 
+def _keywords(value):
+    """schema.org `keywords` as a list: a comma-separated string, a list of
+    strings, or a list of DefinedTerm nodes with a `name`."""
+    if isinstance(value, list):
+        return [_text(item) for item in value]
+    return _text(value)
+
+
 def extract(html, source_url=""):
     """Build an EventDraft from schema.org markup, or return None.
 
@@ -194,6 +204,9 @@ def extract(html, source_url=""):
         is_free=is_free,
         price_min=price_min,
         price_max=price_max,
+        # Organisers' own tags, when they publish any. Often absent, in which
+        # case the follow-up keyword read fills them in after submission.
+        keywords=clean_keywords(_keywords(node.get("keywords"))),
         ticket_url=(ticket_url or "")[:500],
         image_url=(image_url or "")[:500],
         occurrences=occurrences,

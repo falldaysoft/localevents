@@ -24,6 +24,7 @@ class EnrichmentRun(models.Model):
         STRUCTURED = "structured", "Page's own event data"
         LLM = "llm", "Language model"
         TRIAGE = "triage", "Email triage"
+        KEYWORDS = "keywords", "Search keywords"
 
     class Status(models.TextChoices):
         OK = "ok", "Succeeded"

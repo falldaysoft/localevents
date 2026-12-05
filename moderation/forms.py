@@ -8,7 +8,7 @@ having it emailed to a stranger is the kind of surprise worth designing out.
 from django import forms
 from django.db.models import Q
 
-from events.forms import INPUT_CLASS, PlaceFieldsMixin
+from events.forms import INPUT_CLASS, KeywordsField, PlaceFieldsMixin
 from events.models import Category, Event
 from submissions.forms import (
     EXTRA_OCCURRENCE_ROWS,
@@ -100,10 +100,11 @@ class EventEditForm(PlaceFieldsMixin, forms.ModelForm):
             "listing_type", "prominence", "status",
             "is_free", "price_min", "price_max", "price_note",
             "age_min", "age_max", "is_family_friendly", "is_commercial",
-            "accessibility_notes",
+            "accessibility_notes", "keywords",
             "source_url", "ticket_url", "image_url",
             "series_ends_on",
         ]
+        field_classes = {"keywords": KeywordsField}
         widgets = {
             "description": forms.Textarea(attrs={"rows": 8}),
             "accessibility_notes": forms.Textarea(attrs={"rows": 3}),

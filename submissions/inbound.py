@@ -512,8 +512,8 @@ def _queue(inbound, user, draft, source_url):
 # Fields a listing can lose without becoming a different listing.
 DISPENSABLE_FIELDS = {
     "summary", "description", "venue_address", "organizer_name",
-    "price_note", "accessibility_notes", "source_url", "ticket_url",
-    "categories",
+    "price_note", "accessibility_notes", "keywords", "source_url",
+    "ticket_url", "categories",
 }
 
 

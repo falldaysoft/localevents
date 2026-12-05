@@ -51,6 +51,7 @@ def save_event_from_draft(submission, data):
     event.price_note = data.get("price_note", "")
     event.is_family_friendly = data.get("is_family_friendly", False)
     event.accessibility_notes = data.get("accessibility_notes", "")
+    event.keywords = data.get("keywords", "")
     event.listing_type = (
         Event.ListingType.SERIES
         if data.get("is_series")
@@ -87,12 +88,36 @@ def save_event_from_draft(submission, data):
         detail=event.title,
     )
 
+    # Most drafts carry keywords from extraction already; this covers the
+    # ones no model read. A model that read the listing and found nothing to
+    # add, or an owner who emptied the field, has had its say already.
+    if is_new and not _read_by_model(submission):
+        from enrichment.keywords import queue_keywords
+
+        queue_keywords(event)
+
     # A moderator's agent can send forty listings in one scouting run, and its
     # owner is already watching the queue, so those arrive without mail.
     if not submission.api_token_id:
         _mail_moderators(submission, "new" if is_new else "resubmitted")
 
     return event
+
+
+def _read_by_model(submission):
+    """Did a language model write this submission's draft?
+
+    Email is always read by triage. A link or pasted text was read by the
+    model only if extraction got that far: a page with schema.org data is
+    read for free, and a failed or skipped read leaves the draft empty.
+    """
+    from enrichment.models import EnrichmentRun
+
+    if submission.inbound_email_id:
+        return True
+    return submission.enrichment_runs.filter(
+        method=EnrichmentRun.Method.LLM, status=EnrichmentRun.Status.OK
+    ).exists()
 
 
 def _mail_moderators(submission, kind):

@@ -402,6 +402,26 @@ model, tokens, and cost for every attempt — including the free ones and the
 failures, because that is what makes "is the cheap model good enough"
 answerable. There is a daily spend cap, and enrichment ships **disabled**.
 
+**Search finds the words a listing doesn't use through `Event.keywords`.**
+Search is `icontains` over the listing's text, so "pottery" never found the
+Potter's Guild Sale. Stemming would not fix that: Postgres's English stemmer
+reduces the two words to different roots. Matching on meaning (embeddings, a
+search engine) is too much machinery for a few hundred listings. Instead each
+listing carries a hidden, comma-separated list of the other words a reader
+might type, tidied by `events.keywords.clean_keywords`. Search matches it and
+category names, and readers never see it. Extraction writes it in the same
+model call as everything else, and the schema.org path reads the page's own
+`keywords`. Listings no model read (structured data, typed in by hand, an
+agent that left the field out) get one small follow-up call,
+`enrichment.keywords.fill_keywords`. It is queued only from
+`save_event_from_draft` on a new listing, never from the moderator's form, so
+keywords a moderator cleared stay cleared. Its write is conditional on the
+field still being empty, so a person who typed while the worker was busy
+keeps their words. The submitter sees and can edit the field like every other
+extracted field. A refresh only ever adds to it, the same way categories are
+handled. `manage.py fill_keywords` and an `EventAdmin` action backfill
+existing listings against the daily spend cap.
+
 **The OpenRouter path assumes nothing about response formats.** Support varies
 across the models OpenRouter fronts, which is the reason to use it. Live
 testing found `claude-sonnet-5` returning *no choices at all* for a strict
