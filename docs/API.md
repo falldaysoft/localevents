@@ -63,6 +63,7 @@ message and sometimes `errors`, which is keyed by field.
   "price_note": "",
   "is_family_friendly": true,
   "accessibility_notes": "Step-free entrance.",
+  "keywords": "poems, spoken word, open mic, readings, literature",
   "source_url": "https://example.org/events/poetry-night",
   "ticket_url": "",
   "source_text": "The event's own words, as you read them.",
@@ -83,6 +84,11 @@ rules:
 - **Categories** are slugs from `/api/categories/`. An unknown slug is refused.
 - **Unknown fields are refused by name**, so a typo like `venue_adress` is
   reported rather than dropped.
+- **`keywords`** are other words a reader might search for that the title
+  doesn't use, such as "pottery, ceramics, crafts" for a potters' guild sale.
+  Send them as a comma-separated string or a list of strings. They are never
+  shown, only matched against searches. When you leave them out, the site
+  writes some itself after you submit (if AI is switched on).
 - **`is_series`** marks a weekly class, club or market. A moderator decides
   how it is listed.
 - **`source_text`** (up to 10,000 characters) is kept for the moderator to

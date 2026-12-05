@@ -130,6 +130,8 @@
                 {% endif %}
             </div>
 
+            {% include "submissions/_field.html" with field=form.keywords %}
+
             {% include "submissions/_field.html" with field=form.status %}
             {% include "submissions/_field.html" with field=form.series_ends_on %}
         </div>

@@ -498,6 +498,12 @@ class Event(models.Model):
     age_max = models.PositiveSmallIntegerField(null=True, blank=True)
     is_family_friendly = models.BooleanField(default=False)
     accessibility_notes = models.TextField(blank=True)
+    keywords = models.CharField(
+        max_length=500, blank=True,
+        help_text="Other words people might search for, separated by commas: "
+        "pottery, ceramics, crafts. Search matches them but readers never "
+        "see them.",
+    )
 
     categories = models.ManyToManyField(Category, blank=True, related_name="events")
 

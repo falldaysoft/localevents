@@ -17,6 +17,7 @@ them would only move that difference somewhere less visible.
 
 from django import forms
 
+from events.keywords import MAX_LENGTH, clean_keywords
 from events.services import organizer_for, set_venue
 
 INPUT_CLASS = (
@@ -80,3 +81,29 @@ class PlaceFieldsMixin(forms.Form):
         )
         event.organizer = organizer_for(self.cleaned_data.get("organizer_name", ""))
         return event
+
+
+class KeywordsField(forms.CharField):
+    """Search keywords, tidied as they are saved.
+
+    Shared so that the submitter and the moderator get the same label, the
+    same limit and the same tidying. Without that, one form would store
+    "Pottery,Clay" and the other "pottery, clay".
+    """
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("required", False)
+        kwargs.setdefault("label", "Search keywords")
+        kwargs.setdefault(
+            "help_text",
+            "Other words people might search for, separated by commas: "
+            "pottery, ceramics, crafts. Not shown on the listing.",
+        )
+        kwargs.setdefault("widget", forms.TextInput(attrs={"class": INPUT_CLASS}))
+        # The limit applies after tidying, and tidying drops whole phrases to
+        # fit, so a long paste is trimmed rather than refused.
+        kwargs.pop("max_length", None)
+        super().__init__(**kwargs)
+
+    def clean(self, value):
+        return clean_keywords(super().clean(value))[:MAX_LENGTH]

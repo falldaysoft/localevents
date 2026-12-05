@@ -28,6 +28,7 @@ Last updated after the multi-day work that followed Phase 4.
 | mail servers in the admin (`MailConfig`), Test buttons for SMTP and IMAP | done | this commit |
 | weekly email: signup, per-reader content, sending, moderator screens, master switch, each run's plain copy kept (localevents.14.1–14.5) | done | this commit |
 | sponsorships: Promote an event, Stripe Checkout held until approval, moderator queue (localevents.19.1–19.3) | done; review findings 1–9 fixed with regression tests; not yet run against Stripe | this commit |
+| search keywords: `Event.keywords` from extraction, schema.org, a follow-up read and a backfill (localevents.22) | done; tested, not yet run against a real model | uncommitted |
 | 5 — feed importers | **next** | |
 | 6 — outbound feeds (ICS/RSS/JSON) | not started | |
 | 7 — interest button, My events | done | this commit |
@@ -85,6 +86,13 @@ viewer's stars to everyone.
   header, so it actually runs where Alpine could not.
 
 ## Not verified
+
+- **Search keywords have not met a real model.** The prompts (the rule
+  added to extraction's `SYSTEM_PROMPT`, and `enrichment/keywords.py`'s own)
+  are tested only against fakes. Before trusting them, run
+  `fill_keywords --limit 10` on an instance and read what comes back: too
+  few words and search misses, too loose and "music" finds the pottery sale.
+  Once that looks right, run the backfill for the published backlog.
 
 - **The weekly email has been through the real relay once, as a test copy.**
   On 14 November 2026 (localevents.14.5) a moderator test send from
