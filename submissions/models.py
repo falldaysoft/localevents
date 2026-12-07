@@ -14,6 +14,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from core.limits import URL_MAX_LENGTH
+
 
 # How long a submission may sit in "reading the page" before we assume the
 # worker that claimed it is gone. Finite, because the alternative is a
@@ -65,7 +67,7 @@ class Submission(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
         related_name="submissions",
     )
-    source_url = models.URLField(blank=True)
+    source_url = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
     # The event's own words, copied by the submitter from a page we cannot
     # fetch — a Facebook event is the usual case, since it serves a login wall
     # to anything that is not a signed-in browser. Read in place of the page,

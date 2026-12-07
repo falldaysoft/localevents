@@ -1,5 +1,7 @@
 from django.db import models
 
+from core.limits import URL_MAX_LENGTH
+
 
 class EnrichmentRunQuerySet(models.QuerySet):
     def spend_since(self, when):
@@ -59,7 +61,7 @@ class EnrichmentRun(models.Model):
         on_delete=models.SET_NULL,
         related_name="enrichment_runs",
     )
-    source_url = models.URLField(blank=True)
+    source_url = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
 
     method = models.CharField(max_length=12, choices=Method.choices)
     status = models.CharField(max_length=10, choices=Status.choices)

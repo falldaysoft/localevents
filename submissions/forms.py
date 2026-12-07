@@ -1,6 +1,7 @@
 from django import forms
 from django.utils import timezone
 
+from core.limits import URL_MAX_LENGTH
 from events.forms import INPUT_CLASS, PlaceFieldsMixin
 from events.models import Category
 
@@ -26,6 +27,7 @@ class StartSubmissionForm(forms.Form):
 
     source_url = forms.URLField(
         required=False,
+        max_length=URL_MAX_LENGTH,
         label="Link to the event",
         widget=forms.URLInput(
             attrs={
@@ -115,10 +117,14 @@ class EventDraftForm(PlaceFieldsMixin, forms.Form):
     )
 
     source_url = forms.URLField(
-        required=False, widget=forms.URLInput(attrs={"class": INPUT_CLASS})
+        required=False,
+        max_length=URL_MAX_LENGTH,
+        widget=forms.URLInput(attrs={"class": INPUT_CLASS}),
     )
     ticket_url = forms.URLField(
-        required=False, widget=forms.URLInput(attrs={"class": INPUT_CLASS})
+        required=False,
+        max_length=URL_MAX_LENGTH,
+        widget=forms.URLInput(attrs={"class": INPUT_CLASS}),
     )
 
     # Only rendered once a moderator has asked something. Carried on this form

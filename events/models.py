@@ -27,6 +27,8 @@ from django.db import models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
 
+from core.limits import URL_MAX_LENGTH
+
 
 def _unique_slug(instance, value, field_name="slug"):
     """Slugify `value`, appending a short suffix if it is already taken."""
@@ -140,7 +142,7 @@ class Venue(models.Model):
     address = models.CharField(max_length=300, blank=True)
     city = models.CharField(max_length=120, blank=True)
     postal_code = models.CharField(max_length=20, blank=True)
-    website = models.URLField(blank=True)
+    website = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
     notes = models.TextField(blank=True)
 
     latitude = models.FloatField(null=True, blank=True)
@@ -250,7 +252,7 @@ class Organizer(models.Model):
 
     name = models.CharField(max_length=200)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
-    website = models.URLField(blank=True)
+    website = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
     contact_email = models.EmailField(blank=True)
     description = models.TextField(blank=True)
     is_commercial = models.BooleanField(
@@ -480,10 +482,12 @@ class Event(models.Model):
     )
 
     source_url = models.URLField(
-        blank=True, help_text="Where this listing came from."
+        blank=True,
+        max_length=URL_MAX_LENGTH,
+        help_text="Where this listing came from.",
     )
-    ticket_url = models.URLField(blank=True)
-    image_url = models.URLField(blank=True)
+    ticket_url = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
+    image_url = models.URLField(blank=True, max_length=URL_MAX_LENGTH)
 
     is_free = models.BooleanField(default=False)
     price_min = models.DecimalField(
@@ -808,7 +812,7 @@ class EventRefresh(models.Model):
     # Copied at request time rather than read from the event when the worker
     # picks it up, so the record says which page was actually read even if
     # somebody edits the event's link in between.
-    source_url = models.URLField()
+    source_url = models.URLField(max_length=URL_MAX_LENGTH)
 
     status = models.CharField(
         max_length=12, choices=Status.choices, default=Status.QUEUED

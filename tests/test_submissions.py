@@ -957,3 +957,60 @@ def test_housekeeping_sweeps_stranded_submissions(submitter):
 
     submission.refresh_from_db()
     assert submission.status == Submission.Status.AWAITING_SUBMITTER
+
+
+# --- long links -------------------------------------------------------------
+
+# The shape of the link that 500'd in production: a short page address with
+# an ad click's worth of tracking parameters behind it.
+LONG_LINK = "https://example.org/content.aspx?section=ele&dir=2026&" + "&".join(
+    f"utm_param{i}=" + "x" * 30 for i in range(10)
+)
+
+
+@pytest.mark.django_db
+def test_a_link_longer_than_200_characters_is_accepted(signed_in, monkeypatch):
+    monkeypatch.setattr(
+        "submissions.views.enrich_submission",
+        type("T", (), {"enqueue": staticmethod(lambda pk: None)}),
+    )
+    assert len(LONG_LINK) > 200
+
+    response = signed_in.post(reverse("submit"), {"source_url": LONG_LINK})
+
+    assert response.status_code == 302
+    assert Submission.objects.get().source_url == LONG_LINK
+
+
+def test_no_url_column_is_left_at_the_200_character_default():
+    """SQLite ignores varchar lengths, so the suite cannot see Postgres refuse
+    a long link. This holds the column definitions instead: a URLField added
+    without the shared limit is the same 500 waiting for its first ad link."""
+    from django.apps import apps
+    from django.db import models
+
+    from core.limits import URL_MAX_LENGTH
+
+    ours = {"events", "submissions", "enrichment"}
+    short = [
+        f"{model.__name__}.{field.name}"
+        for model in apps.get_models()
+        if model._meta.app_label in ours
+        for field in model._meta.get_fields()
+        if isinstance(field, models.URLField)
+        and field.max_length != URL_MAX_LENGTH
+    ]
+    assert short == []
+
+
+@pytest.mark.django_db
+def test_a_link_too_long_to_store_is_a_form_error_not_a_crash(signed_in):
+    from core.limits import URL_MAX_LENGTH
+
+    url = "https://example.org/?q=" + "x" * URL_MAX_LENGTH
+
+    response = signed_in.post(reverse("submit"), {"source_url": url})
+
+    assert response.status_code == 200
+    assert "source_url" in response.context["form"].errors
+    assert not Submission.objects.exists()
