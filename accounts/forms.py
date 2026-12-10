@@ -57,6 +57,12 @@ class ProfileForm(forms.ModelForm):
         error_messages = {"username": {"unique": DISPLAY_NAME_TAKEN}}
 
 
+def _weekly_email_on():
+    from core.models import SiteConfig
+
+    return SiteConfig.load().digest_enabled
+
+
 class SignupForm(AllauthSignupForm):
     """allauth's signup form, speaking this site's vocabulary.
 
@@ -82,6 +88,27 @@ class SignupForm(AllauthSignupForm):
             username.label = DISPLAY_NAME_LABEL
             username.help_text = DISPLAY_NAME_HELP
             username.widget.attrs["placeholder"] = DISPLAY_NAME_LABEL
+        # Offered only while the email is being sent, and never pre-ticked:
+        # consent somebody did not give by their own hand is not consent.
+        if _weekly_email_on():
+            self.fields["weekly_email"] = forms.BooleanField(
+                required=False,
+                label="Email me the week's events every week",
+                label_suffix="",
+                help_text="Starts once you confirm your address. "
+                "Every email has a link to stop it.",
+            )
+
+    def save(self, request):
+        user = super().save(request)
+        # Re-read the switch: a form rendered before the email was switched
+        # off must not record a request nobody is offering any more.
+        if user is not None and self.cleaned_data.get("weekly_email") and _weekly_email_on():
+            from digest.services import request_at_signup
+            from events import interest
+
+            request_at_signup(user, fingerprint=interest.fingerprint(request) or "")
+        return user
 
     def clean_username(self):
         try:

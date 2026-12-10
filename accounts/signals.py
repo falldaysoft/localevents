@@ -1,5 +1,6 @@
 """What signing in does to the marks a device made before it had an account."""
 
+from allauth.account.signals import email_confirmed
 from django.contrib.auth.signals import user_logged_in
 from django.dispatch import receiver
 
@@ -33,3 +34,16 @@ def claim_digest_subscription(sender, request, user, **kwargs):
     from digest.services import link_user
 
     link_user(user)
+
+
+@receiver(email_confirmed)
+def start_weekly_email_asked_for_at_signup(sender, request, email_address, **kwargs):
+    """The confirmation link is also the weekly email's opt-in confirmation.
+
+    Confirming does not sign anyone in here, so this cannot wait for the
+    login receiver above: someone who confirms on their phone and never
+    signs in again still ticked the box.
+    """
+    from digest.services import fulfil_signup_request
+
+    fulfil_signup_request(email_address.user)

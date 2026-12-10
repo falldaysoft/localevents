@@ -42,6 +42,7 @@ class Subscriber(models.Model):
     class Source(models.TextChoices):
         FORM = "form", "Signup form"
         PROFILE = "profile", "Account profile"
+        SIGNUP = "signup", "Account sign-up"
         MODERATOR = "moderator", "Added by a moderator"
 
     email = models.EmailField(unique=True)
@@ -69,6 +70,11 @@ class Subscriber(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     confirmation_sent_at = models.DateTimeField(null=True, blank=True)
+    # The box on the account sign-up form was ticked. The address is not
+    # verified at that moment, so nothing is sent on the strength of it: the
+    # row starts receiving when the account's own confirmation link proves
+    # the address, and this is cleared. See `services.fulfil_signup_request`.
+    signup_requested_at = models.DateTimeField(null=True, blank=True)
     confirmed_at = models.DateTimeField(null=True, blank=True)
     unsubscribed_at = models.DateTimeField(null=True, blank=True)
     last_sent_at = models.DateTimeField(null=True, blank=True)
@@ -128,8 +134,18 @@ class Subscriber(models.Model):
             return
         self.unsubscribed_at = timezone.now()
         self.unsubscribed_via = via
+        # "Stop" outranks a box ticked earlier: a request still waiting on a
+        # verified address must not start the email after this.
+        self.signup_requested_at = None
         self._note(note, self.unsubscribed_at)
-        self.save(update_fields=["unsubscribed_at", "unsubscribed_via", "consent_note"])
+        self.save(
+            update_fields=[
+                "unsubscribed_at",
+                "unsubscribed_via",
+                "signup_requested_at",
+                "consent_note",
+            ]
+        )
 
 
 class DigestRun(models.Model):

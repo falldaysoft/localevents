@@ -352,3 +352,123 @@ def test_signing_in_does_not_take_someone_elses_subscription(client, verified_us
     services.link_user(verified_user)
 
     assert Subscriber.objects.get().user is None
+
+
+# --- the box on the account sign-up form ------------------------------------
+
+import re  # noqa: E402
+
+ACCOUNT = {
+    "email": "Newcomer@Example.org",
+    "username": "newcomer",
+    "password1": "corn-flake-8842",
+    "password2": "corn-flake-8842",
+}
+
+
+def confirm_account(client, message):
+    """Use the link in allauth's confirmation mail, as its page's button does."""
+    path = re.search(r"https?://[^/\s]+(/accounts/confirm-email/\S+)", message.body)
+    assert path, message.body
+    return client.post(path.group(1))
+
+
+@pytest.mark.django_db
+def test_the_signup_form_offers_the_weekly_email_unticked(client):
+    body = client.get(reverse("account_signup")).content.decode()
+
+    assert 'name="weekly_email"' in body
+    box = re.search(r"<input[^>]*name=\"weekly_email\"[^>]*>", body).group(0)
+    assert "checked" not in box
+
+
+@pytest.mark.django_db
+def test_the_box_is_absent_while_the_email_is_switched_off(client):
+    from core.models import SiteConfig
+
+    SiteConfig.objects.update(digest_enabled=False)
+
+    assert 'name="weekly_email"' not in client.get(
+        reverse("account_signup")
+    ).content.decode()
+    # A hand-made POST gets nothing either.
+    client.post(reverse("account_signup"), {**ACCOUNT, "weekly_email": "on"})
+    assert not Subscriber.objects.exists()
+
+
+@pytest.mark.django_db
+def test_ticking_the_box_sends_nothing_until_the_address_is_confirmed(
+    client, mailoutbox
+):
+    client.post(reverse("account_signup"), {**ACCOUNT, "weekly_email": "on"})
+
+    subscriber = Subscriber.objects.get()
+    assert subscriber.email == "newcomer@example.org"
+    assert subscriber.status == "pending"
+    assert subscriber.signup_requested_at
+    # One mail: the account's confirmation, not a second one for the digest.
+    assert len(mailoutbox) == 1
+
+    confirm_account(client, mailoutbox[0])
+
+    subscriber.refresh_from_db()
+    assert subscriber.is_active
+    assert subscriber.source == Subscriber.Source.SIGNUP
+    assert subscriber.user.username == "newcomer"
+    assert subscriber.signup_requested_at is None
+    assert "creating their account" in subscriber.consent_note
+
+
+@pytest.mark.django_db
+def test_leaving_the_box_alone_subscribes_nobody(client, mailoutbox):
+    client.post(reverse("account_signup"), ACCOUNT)
+    confirm_account(client, mailoutbox[0])
+
+    assert not Subscriber.objects.exists()
+
+
+@pytest.mark.django_db
+def test_ticking_the_box_revives_an_address_that_had_left(client, mailoutbox):
+    """Their own tick plus their own confirmation is a fresh yes."""
+    old = Subscriber.objects.create(
+        email="newcomer@example.org",
+        source="form",
+        confirmed_at=timezone.now(),
+        unsubscribed_at=timezone.now(),
+    )
+
+    client.post(reverse("account_signup"), {**ACCOUNT, "weekly_email": "on"})
+    old.refresh_from_db()
+    assert not old.is_active, "an unverified sign-up must not restart the email"
+
+    confirm_account(client, mailoutbox[0])
+    old.refresh_from_db()
+    assert old.is_active
+
+
+@pytest.mark.django_db
+def test_unsubscribing_cancels_a_request_still_waiting(client, mailoutbox):
+    client.post(reverse("account_signup"), {**ACCOUNT, "weekly_email": "on"})
+    subscriber = Subscriber.objects.get()
+    services.unsubscribe(subscriber)
+
+    confirm_account(client, mailoutbox[0])
+
+    subscriber.refresh_from_db()
+    assert not subscriber.is_active
+
+
+@pytest.mark.django_db
+def test_signing_in_fulfils_a_request_verified_some_other_way(
+    client, django_user_model
+):
+    """`manage.py verify_email` sends no signal; the next sign-in catches up."""
+    from allauth.account.models import EmailAddress
+
+    client.post(reverse("account_signup"), {**ACCOUNT, "weekly_email": "on"})
+    user = django_user_model.objects.get(username="newcomer")
+    EmailAddress.objects.filter(user=user).update(verified=True)
+
+    Client().force_login(user)
+
+    assert Subscriber.objects.get().is_active

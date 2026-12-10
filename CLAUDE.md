@@ -642,6 +642,15 @@ providers will not parse; the first real run caught that. Unconfirmed
 signups are deleted after 30 days. `manage.py preview_digest EMAIL` prints
 a reader's email without sending or saving anything.
 
+The account sign-up form carries the same offer as an unticked box (absent
+while the email is switched off). The address is unverified at that moment,
+so ticking it only stamps `Subscriber.signup_requested_at` on a pending row;
+the account's own confirmation link is the double opt-in, and
+`services.fulfil_signup_request` starts the email from allauth's
+`email_confirmed` and, as a backstop, from every sign-in — one link for both
+rather than two emails asking the same question. An unsubscribe clears the
+stamp, so verifying later cannot bring the email back.
+
 **A sponsorship is a card hold until a moderator says yes.** Promote an
 event (localevents.19) sells placement, never admission: only a published
 listing can be promoted, and the buyer goes to hosted Stripe Checkout with

@@ -103,8 +103,13 @@ def confirm(subscriber):
     subscriber.activate("Confirmed by the link in the confirmation email.")
 
 
-def subscribe_user(user, fingerprint=""):
-    """A signed-in reader with a verified address turned the email on.
+def subscribe_user(
+    user,
+    fingerprint="",
+    source=Subscriber.Source.PROFILE,
+    note="Turned on while signed in with a verified address.",
+):
+    """A reader with an account and a verified address turned the email on.
 
     Returns the row, or None when the address is not verified — the profile
     hides the switch in that case, so None only reaches a hand-made POST.
@@ -129,12 +134,69 @@ def subscribe_user(user, fingerprint=""):
             subscriber.fingerprint = fingerprint
             changed.append("fingerprint")
         if not subscriber.is_active:
-            subscriber.source = Subscriber.Source.PROFILE
+            subscriber.source = source
             changed.append("source")
+        if subscriber.signup_requested_at:
+            # Answered, whichever switch answered it.
+            subscriber.signup_requested_at = None
+            changed.append("signup_requested_at")
         if changed:
             subscriber.save(update_fields=changed)
-        subscriber.activate("Turned on while signed in with a verified address.")
+        subscriber.activate(note)
     return subscriber
+
+
+def request_at_signup(user, fingerprint=""):
+    """The box on the account sign-up form was ticked.
+
+    The account's address is unverified at this point — anyone can type any
+    address into a sign-up form — so this only records the request. The
+    account's own confirmation email is the double opt-in: one link proves
+    the address for both, rather than a second email asking the same question.
+    `fulfil_signup_request` starts the email once that link is used.
+
+    An address already receiving is left exactly as it is. An unverified
+    account that never confirms leaves a pending row that
+    `forget_unconfirmed` deletes with the rest.
+    """
+    email = normalize_email(user.email)
+    if not email:
+        return
+    with transaction.atomic():
+        subscriber, created = Subscriber.objects.select_for_update().get_or_create(
+            email=email,
+            defaults={"source": Subscriber.Source.SIGNUP, "fingerprint": fingerprint},
+        )
+        if subscriber.is_active:
+            return
+        subscriber.signup_requested_at = timezone.now()
+        changed = ["signup_requested_at"]
+        if fingerprint and not created:
+            subscriber.fingerprint = fingerprint
+            changed.append("fingerprint")
+        subscriber.save(update_fields=changed)
+
+
+def fulfil_signup_request(user):
+    """Start the email for an account that asked at sign-up, now it is verified.
+
+    Called when an address is confirmed and on every sign-in, so it holds
+    whichever way the address came to be verified. Does nothing without a
+    recorded request — in particular a reader who later unsubscribed has no
+    request left on their row, so verifying again cannot bring the email back.
+    """
+    email = verified_email(user)
+    if email is None:
+        return None
+    if not Subscriber.objects.filter(
+        email=email, signup_requested_at__isnull=False
+    ).exists():
+        return None
+    return subscribe_user(
+        user,
+        source=Subscriber.Source.SIGNUP,
+        note="Asked for when creating their account; confirmed by verifying the address.",
+    )
 
 
 def unsubscribe(subscriber, delivery_id=None, note="Unsubscribed by the link in an email."):
@@ -166,7 +228,10 @@ def link_user(user):
     inbound email exists before its address is.
     """
     email = verified_email(user)
-    if not email or Subscriber.objects.filter(user=user).exists():
+    if not email:
+        return
+    fulfil_signup_request(user)
+    if Subscriber.objects.filter(user=user).exists():
         return
     Subscriber.objects.filter(email=email, user__isnull=True).update(user=user)
 
