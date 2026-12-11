@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Returning to the app — {{ SITE_NAME }}{% endblock %}
+
+{# A page that sends the browser on, because a redirect cannot. The answer to a form is held to the form-action policy all the way down its redirects, and the app's address is not on it. #}
+{% block head %}<meta http-equiv="refresh" content="0;url={{ url }}">{% endblock %}
+
+{% block main_class %}mx-auto w-full max-w-md px-4 py-12{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h1 class="text-xl font-semibold tracking-tight">Returning to the app…</h1>
+    <p class="mt-2 text-sm text-slate-600">
+        If nothing happens, <a href="{{ url }}" class="underline">continue</a>.
+    </p>
+</div>
+{% endblock %}

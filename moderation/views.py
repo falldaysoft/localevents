@@ -421,7 +421,7 @@ def audit(request):
     later the answer cannot depend on anyone's memory.
     """
     actions = ModerationAction.objects.select_related(
-        "actor", "submission", "event"
+        "actor", "submission", "event", "api_token"
     )[:300]
     return render(request, "moderation/audit.html", _chrome(request, actions=actions))
 

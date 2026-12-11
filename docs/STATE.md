@@ -22,6 +22,7 @@ Last updated after the multi-day work that followed Phase 4.
 | pages and media (small CMS) | done | this commit |
 | search indexing: robots, sitemap, venue/category pages | done | this commit |
 | agent submission API (`/api/`, moderator tokens) | done | this commit |
+| MCP server (`/mcp/`): token scopes, submitter and queue tools, OAuth sign-in for connectors (localevents.1) | built, not verified live | this commit |
 | Quiet tier + front-page horizon; moderator All-events screen; one-click Approve | done | this commit |
 | browse pages by whole days (`?from=`), replacing the 120-card cap; featured capped at 3 beyond 30 days | done | this commit |
 | event submissions by email: IMAP poll, AI triage, `/moderate/inbox/` | done | this commit |
@@ -108,6 +109,19 @@ viewer's stars to everyone.
   listing of community events is arguably not a commercial message under
   CASL. The footer simply omits the line. If that changes, a PO box is the
   usual answer, and it goes in that admin field — no code change.
+
+- **`/mcp/` has not met a real client.** 66 tests, plus curl against a local
+  runserver: the 401 challenge, both metadata documents, `tools/list` under
+  the 2026-07-28 header and a `search_events` call. Not yet done: Claude Code
+  connected with a bearer header; a chat-app custom connector completing the
+  OAuth sign-in against a deployed instance (which needs https, so it cannot
+  be proved locally). Two things were taken from a reading of the spec and
+  not from a client's behaviour, and are the first places to look if a
+  client fails: the 2026-07-28 error codes (-32020 header mismatch, -32022
+  unsupported version) and that a client registers dynamically rather than
+  presenting a Client ID Metadata Document, which this server does not
+  support. The checks owed are in localevents.1.3. Ordinary users' agents
+  (`AGENT_TOKENS_FOR_ALL`) wait on localevents.1.4.
 
 - **The agent API has only been exercised locally.** Token → curl → categories,
   a dry run and a 401 against a local runserver, plus 26 tests. Not yet used

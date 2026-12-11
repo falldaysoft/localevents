@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Connect an app — {{ SITE_NAME }}{% endblock %}
+
+{% block main_class %}mx-auto w-full max-w-md px-4 py-12{% endblock %}
+
+{% block content %}
+<div class="card">
+    {% if problem %}
+        <h1 class="text-xl font-semibold tracking-tight">This app cannot be connected</h1>
+        <p class="mt-2 text-sm text-slate-600">{{ problem }}</p>
+        <p class="mt-4 text-sm"><a href="{% url 'index' %}" class="underline">Back to {{ SITE_NAME }}</a></p>
+    {% else %}
+        <h1 class="text-xl font-semibold tracking-tight">Connect “{{ client.name }}”?</h1>
+        <p class="mt-2 text-sm text-slate-600">
+            An app calling itself <strong>{{ client.name }}</strong> is asking to act on {{ SITE_NAME }}
+            as <strong>{{ user.display_name }}</strong>. That name is the app's own word for itself;
+            say yes only if you just started this from an app you use.
+        </p>
+        <p class="mt-2 break-all text-xs text-slate-500">It will return to {{ returns_to }}</p>
+
+        <form method="post" action="{% url 'oauth_authorize' %}" class="mt-6">
+            {% csrf_token %}
+            {% for name, value in fields.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+
+            <p class="text-sm font-medium">It will be able to</p>
+            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-600">
+                <li>look up events on this site</li>
+                <li>send event listings as you, and follow or withdraw them</li>
+            </ul>
+            <p class="mt-2 text-sm text-slate-600">
+                A moderator still approves every listing. It cannot see your password, change your account, or publish anything.
+            </p>
+
+            {% if can_moderate %}
+                <label class="mt-4 flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm text-slate-700">
+                    <input type="checkbox" name="grant_moderate" class="mt-0.5">
+                    <span>Also let it work the moderation queue: read submissions, ask submitters questions, reject, and mark dates cancelled. Everything it does is logged under your name and its own. Leave this off unless that is what you want it for.</span>
+                </label>
+            {% endif %}
+
+            <div class="mt-6 flex gap-2">
+                <button type="submit" name="decision" value="allow" class="btn-primary">Connect</button>
+                <button type="submit" name="decision" value="deny" class="btn-secondary">Cancel</button>
+            </div>
+            <p class="mt-4 text-xs text-slate-500">You can disconnect it at any time from your profile.</p>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}

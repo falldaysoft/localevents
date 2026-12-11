@@ -29,6 +29,7 @@
                         </td>
                         <td class="whitespace-nowrap px-4 py-2">
                             {{ action.actor.display_name|default:"system" }}
+                            {% if action.api_token %}<span class="text-slate-500">via {{ action.api_token.name }}</span>{% endif %}
                         </td>
                         <td class="whitespace-nowrap px-4 py-2">{{ action.action }}</td>
                         <td class="px-4 py-2 text-slate-600">

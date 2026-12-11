@@ -325,12 +325,96 @@ def test_a_moderator_makes_a_token_and_sees_it_once(client, moderator):
     assert token.hint + key not in again
 
 
-def test_an_ordinary_user_cannot_make_a_token(client, submitter):
+def test_an_ordinary_user_cannot_make_a_token_until_the_site_opens_them(
+    client, submitter
+):
     client.force_login(submitter)
     response = client.post(reverse("api_token_create"), {"name": "Scout"})
     assert response.status_code == 403
     assert ApiToken.objects.count() == 0
     assert "API tokens" not in client.get(reverse("profile")).content.decode()
+
+
+@pytest.fixture
+def verified(submitter):
+    from allauth.account.models import EmailAddress
+
+    EmailAddress.objects.create(
+        user=submitter, email=submitter.email, verified=True, primary=True
+    )
+    return submitter
+
+
+def test_a_verified_user_makes_a_submit_token_once_tokens_are_open(
+    client, verified, settings
+):
+    settings.AGENT_TOKENS_FOR_ALL = True
+    client.force_login(verified)
+    page = client.get(reverse("profile")).content.decode()
+    assert "API tokens" in page
+    assert 'value="moderate"' not in page
+
+    assert client.post(reverse("api_token_create"), {"name": "Mine"}).status_code == 302
+    assert ApiToken.objects.get().granted_scopes == {"submit"}
+
+
+def test_an_unverified_user_cannot_make_a_token(client, submitter, settings):
+    settings.AGENT_TOKENS_FOR_ALL = True
+    client.force_login(submitter)
+    assert client.post(reverse("api_token_create"), {"name": "Mine"}).status_code == 403
+
+
+def test_an_ordinary_user_cannot_tick_moderate_by_tampering(
+    client, verified, settings
+):
+    settings.AGENT_TOKENS_FOR_ALL = True
+    client.force_login(verified)
+    response = client.post(
+        reverse("api_token_create"), {"name": "Mine", "scopes": "moderate"}
+    )
+    assert response.status_code == 403
+    assert ApiToken.objects.count() == 0
+
+
+def test_an_unknown_scope_is_refused(client, moderator):
+    client.force_login(moderator)
+    response = client.post(
+        reverse("api_token_create"), {"name": "Mine", "scopes": "everything"}
+    )
+    assert response.status_code == 403
+
+
+def test_moderate_is_opt_in_even_for_a_moderator(client, moderator):
+    client.force_login(moderator)
+    assert 'value="moderate"' in client.get(reverse("profile")).content.decode()
+
+    client.post(reverse("api_token_create"), {"name": "Scout"})
+    client.post(reverse("api_token_create"), {"name": "Desk", "scopes": "moderate"})
+    assert ApiToken.objects.get(name="Scout").granted_scopes == {"submit"}
+    assert ApiToken.objects.get(name="Desk").granted_scopes == {"submit", "moderate"}
+
+
+def test_a_demoted_moderators_token_loses_moderate_and_keeps_submit(moderator):
+    token, key = ApiToken.issue(moderator, "Desk", {"submit", "moderate"})
+    moderator.is_superuser = False
+    moderator.save()
+    moderator.groups.clear()
+
+    token = ApiToken.authenticate(key)
+    assert token.granted_scopes == {"submit"}
+    assert not token.can("moderate")
+
+
+def test_live_tokens_are_capped(client, moderator):
+    client.force_login(moderator)
+    for n in range(ApiToken.MAX_LIVE_PER_USER + 1):
+        client.post(reverse("api_token_create"), {"name": f"Key {n}"})
+    assert ApiToken.objects.count() == ApiToken.MAX_LIVE_PER_USER
+
+    # A revoked one frees its place.
+    client.post(reverse("api_token_revoke", args=[ApiToken.objects.first().pk]))
+    client.post(reverse("api_token_create"), {"name": "Replacement"})
+    assert ApiToken.objects.active().count() == ApiToken.MAX_LIVE_PER_USER
 
 
 def test_an_ordinary_users_old_token_does_not_work(client, submitter):

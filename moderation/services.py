@@ -31,7 +31,7 @@ class NothingToApprove(Exception):
     """
 
 
-def assign(submission, moderator):
+def assign(submission, moderator, token=None):
     """Take the submission, or hand it back.
 
     Assignment is advisory — it stops two volunteers writing to the same
@@ -41,19 +41,22 @@ def assign(submission, moderator):
     """
     submission.assigned_to = moderator
     submission.save(update_fields=["assigned_to", "updated_at"])
-    ModerationAction.record(moderator, "assigned", submission=submission)
+    ModerationAction.record(moderator, "assigned", submission=submission, token=token)
     return submission
 
 
-def unassign(submission, moderator):
+def unassign(submission, moderator, token=None):
     submission.assigned_to = None
     submission.save(update_fields=["assigned_to", "updated_at"])
-    ModerationAction.record(moderator, "unassigned", submission=submission)
+    ModerationAction.record(moderator, "unassigned", submission=submission, token=token)
     return submission
 
 
 @transaction.atomic
-def approve(submission, moderator, *, prominence, listing_type, categories=None, note=""):
+def approve(
+    submission, moderator, *, prominence, listing_type, categories=None, note="",
+    token=None,
+):
     """Publish the event, at the prominence the moderator chose.
 
     Prominence and listing type are both set here rather than taken from the
@@ -89,6 +92,7 @@ def approve(submission, moderator, *, prominence, listing_type, categories=None,
         submission=submission,
         event=event,
         detail=f"{event.get_prominence_display()} — {event.title}",
+        token=token,
     )
     # A moderator approving their own listing needs no mail announcing what
     # they just did. The audit row above is still written.
@@ -139,7 +143,7 @@ def _refuse_if_withdrawn(submission):
         raise Withdrawn("The submitter withdrew this submission.")
 
 
-def quick_approve(submission, moderator, tier=None):
+def quick_approve(submission, moderator, tier=None, token=None):
     """Publish an agent's submission from its queue row, with no form between.
 
     The one editorial call a moderator makes on approval is the tier, so the
@@ -164,11 +168,12 @@ def quick_approve(submission, moderator, tier=None):
         moderator,
         prominence=Event.Prominence(tier) if tier is not None else event.prominence,
         listing_type=event.listing_type,
+        token=token,
     )
 
 
 @transaction.atomic
-def reject(submission, moderator, *, reason):
+def reject(submission, moderator, *, reason, token=None):
     """Decline the listing, with a reason the submitter will read.
 
     The reason is mandatory. A bare rejection from a community site reads as
@@ -189,13 +194,14 @@ def reject(submission, moderator, *, reason):
         submission=submission,
         event=event,
         detail=reason,
+        token=token,
     )
     _notify(submission, "rejected")
     return submission
 
 
 @transaction.atomic
-def request_info(submission, moderator, *, body):
+def request_info(submission, moderator, *, body, token=None):
     """Ask the submitter a question and hand the submission back to them.
 
     Deliberately not a rejection. Most of what reaches the queue is nearly
@@ -217,9 +223,46 @@ def request_info(submission, moderator, *, body):
     ModerationAction.record(
         moderator, "requested_info", submission=submission,
         event=submission.event, detail=body,
+        token=token,
     )
     _notify(submission, "info_requested", message_id=message.pk)
     return message
+
+
+def recommend(submission, moderator, *, note, token=None):
+    """Leave a note on a submission for whoever decides it.
+
+    What an agent may do in place of approving: say what it found and let a
+    person act on it. It changes nothing but the history on the review
+    screen, which is where the next moderator to open it will read it.
+    """
+    ModerationAction.record(
+        moderator, "recommended", submission=submission, event=submission.event,
+        detail=note, token=token,
+    )
+    return submission
+
+
+def cancel_date(occurrence, moderator, *, cancelled=True, token=None):
+    """Mark one date called off, or put it back. The listing stays.
+
+    A reader who already has the date in their calendar needs to see it
+    struck through, not find the page gone — which is the difference between
+    this and `unpublish`.
+    """
+    if occurrence.is_cancelled == cancelled:
+        return occurrence
+    occurrence.is_cancelled = cancelled
+    occurrence.save(update_fields=["is_cancelled"])
+    when = timezone.localtime(occurrence.start).strftime("%Y-%m-%d %H:%M")
+    ModerationAction.record(
+        moderator,
+        "date_cancelled" if cancelled else "date_restored",
+        event=occurrence.event,
+        detail=f"{when} — {occurrence.event.title}",
+        token=token,
+    )
+    return occurrence
 
 
 def _notify(submission, kind, message_id=None):
@@ -308,7 +351,7 @@ NEXT_TIER = {
 }
 
 
-def promote(event, moderator):
+def promote(event, moderator, token=None):
     """Move an event up exactly one tier, on a human's say-so."""
     target = NEXT_TIER.get(event.prominence)
     if target is None:
@@ -323,6 +366,7 @@ def promote(event, moderator):
         "promoted",
         event=event,
         detail=f"{was} → {event.get_prominence_display()} ({event.title})",
+        token=token,
     )
     return event
 
@@ -456,7 +500,7 @@ def event_list(moderator, *, view="upcoming", tier=None, query="", sort="date", 
     return events.order_by(*ordering)
 
 
-def set_tier(event, moderator, tier):
+def set_tier(event, moderator, tier, token=None):
     """Put a listing in a tier, on a human's say-so, and say who did."""
     tier = Event.Prominence(tier)
     if event.prominence == tier:
@@ -469,11 +513,12 @@ def set_tier(event, moderator, tier):
         "tier_changed",
         event=event,
         detail=f"{was} → {event.get_prominence_display()} ({event.title})",
+        token=token,
     )
     return event
 
 
-def unpublish(event, moderator, *, duplicate=False):
+def unpublish(event, moderator, *, duplicate=False, token=None):
     """Take a listing off the site. Reversible with `republish`.
 
     No mail to the submitter, matching the edit form's status field, which
@@ -490,11 +535,12 @@ def unpublish(event, moderator, *, duplicate=False):
         "marked_duplicate" if duplicate else "unpublished",
         event=event,
         detail=event.title,
+        token=token,
     )
     return event
 
 
-def republish(event, moderator):
+def republish(event, moderator, token=None):
     """Put a removed listing back exactly as it was."""
     if event.status == Event.Status.PUBLISHED:
         return event
@@ -504,7 +550,8 @@ def republish(event, moderator):
     # its published_at derived.
     event.save()
     ModerationAction.record(
-        moderator, "republished", event=event, detail=f"was {was} ({event.title})"
+        moderator, "republished", event=event, detail=f"was {was} ({event.title})",
+        token=token,
     )
     return event
 

@@ -480,7 +480,7 @@ def process(inbound, *, force=False):
 
 def _queue(inbound, user, draft, source_url):
     """Validate one draft as the API would, and queue it. (submission, errors)."""
-    from .api import _listing_from_draft, _validate
+    from .listing import listing_from_draft, validate
     from .services import save_event_from_draft
 
     submission = Submission(
@@ -491,14 +491,14 @@ def _queue(inbound, user, draft, source_url):
         draft=draft.model_dump(mode="json"),
         enrichment_message="Read from an email by triage.",
     )
-    listing = _listing_from_draft(submission)
-    cleaned, errors = _validate(listing)
+    listing = listing_from_draft(submission)
+    cleaned, errors = validate(listing)
     if errors and set(errors) <= DISPENSABLE_FIELDS:
         # A garbled ticket link is no reason to turn away the event it was
         # attached to. The moderator sees the email and can add it back.
         for name in errors:
             listing.pop(name, None)
-        cleaned, errors = _validate(listing)
+        cleaned, errors = validate(listing)
     if errors:
         return None, _summarise(errors)
 

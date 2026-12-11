@@ -28,6 +28,7 @@ class Command(BaseCommand):
             ("send the weekly email", self.send_weekly_email),
             ("forget unconfirmed weekly-email signups", self.forget_unconfirmed_signups),
             ("tidy sponsorship orders", self.tidy_sponsorships),
+            ("forget unused app registrations", self.prune_oauth),
         ]
 
         failures = 0
@@ -46,6 +47,11 @@ class Command(BaseCommand):
 
     # Each of these is filled in by a later phase. They are no-ops rather than
     # NotImplementedError so the schedule can be wired up and verified early.
+
+    def prune_oauth(self):
+        from mcpserver import oauth
+
+        oauth.prune()
 
     def recover_stranded_submissions(self):
         """Release submissions whose enrichment worker died.

@@ -14,6 +14,8 @@ urlpatterns = [
     # Bearer-token JSON for agents. Mounted apart from the form routes so the
     # prefix and the access rule line up, as moderation's do.
     path("api/", include("submissions.api_urls")),
+    # The same token, spoken as the Model Context Protocol.
+    path("", include("mcpserver.urls")),
     path("", include("submissions.urls")),
     path("", include("digest.urls")),
     path("", include("sponsors.urls")),

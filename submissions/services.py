@@ -116,7 +116,7 @@ class CannotWithdraw(Exception):
 
 
 @transaction.atomic
-def withdraw(submission, user, *, reason=""):
+def withdraw(submission, user, *, reason="", token=None):
     """Take an open submission back, before any moderator has decided on it.
 
     The submission row is locked and re-read first: a moderator pressing
@@ -170,6 +170,7 @@ def withdraw(submission, user, *, reason=""):
         submission=locked,
         event=event,
         detail=reason.strip() or locked.display_title,
+        token=token,
     )
 
     # The caller's copy is what the view renders from.

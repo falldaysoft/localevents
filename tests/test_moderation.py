@@ -781,3 +781,43 @@ def test_the_approval_email_links_to_the_live_listing(decide, submitter, setting
 
     event = Event.objects.get()
     assert f"https://events.example.org/events/{event.slug}/" in mail.outbox[0].body
+
+
+# Decisions an agent made ----------------------------------------------------
+
+
+def test_a_decision_made_with_a_token_names_it_in_the_log(
+    client, moderator, submitter, django_capture_on_commit_callbacks
+):
+    """'Alice, via her agent' is a different answer from 'Alice'."""
+    from accounts.models import ApiToken
+    from moderation import services
+
+    token, _ = ApiToken.issue(moderator, "Desk agent", {"submit", "moderate"})
+    submission = _pending(submitter)
+    with django_capture_on_commit_callbacks(execute=True):
+        services.reject(submission, moderator, reason="Not an event.", token=token)
+
+    action = ModerationAction.objects.get(action="rejected")
+    assert action.actor == moderator
+    assert action.api_token == token
+
+    client.force_login(moderator)
+    assert "via Desk agent" in client.get(reverse("mod_audit")).content.decode()
+
+
+def test_revoking_the_token_keeps_the_log_row(
+    moderator, submitter, django_capture_on_commit_callbacks
+):
+    from accounts.models import ApiToken
+    from moderation import services
+
+    token, _ = ApiToken.issue(moderator, "Desk agent")
+    submission = _pending(submitter)
+    with django_capture_on_commit_callbacks(execute=True):
+        services.request_info(submission, moderator, body="Which hall?", token=token)
+    token.delete()
+
+    action = ModerationAction.objects.get(action="requested_info")
+    assert action.api_token is None
+    assert action.actor == moderator

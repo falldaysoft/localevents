@@ -89,11 +89,11 @@
     </div>
     {% endif %}
 
-    {% if user.is_moderator %}
+    {% if may_hold_token %}
     <div id="api" class="mt-4 card">
         <h2 class="font-semibold">API tokens</h2>
         <p class="mt-1 text-sm text-slate-500">
-            Let an agent or script submit events as you, without the web form. Only moderators can make one.
+            Let an agent or script submit events as you, without the web form.
             Its listings go to the moderators like any other, marked with the token's name.
             Give it the token and the address <code class="text-xs">{{ api_url }}</code>, which describes the rest.
         </p>
@@ -110,27 +110,37 @@
                 {% for token in api_tokens %}
                     <li class="flex items-center justify-between gap-4 py-3">
                         <div>
-                            <p class="font-medium">{{ token.name }}</p>
+                            <p class="font-medium">{{ token.name }}{% if token.is_connection %} <span class="font-normal text-slate-500">— a connected app</span>{% endif %}</p>
                             <p class="mt-0.5 text-slate-500">
-                                <span class="font-mono text-xs">{{ token.hint }}…</span>
-                                &middot; made {{ token.created_at|date:"j M Y" }}
+                                {% if not token.is_connection %}<span class="font-mono text-xs">{{ token.hint }}…</span>
+                                &middot; {% endif %}made {{ token.created_at|date:"j M Y" }}
                                 &middot; {% if token.last_used_at %}last used {{ token.last_used_at|date:"j M Y, H:i" }}{% else %}never used{% endif %}
                             </p>
+                            <p class="mt-0.5 text-xs text-slate-500">{{ token.scope_labels|join:" · " }}</p>
                         </div>
                         <form method="post" action="{% url 'api_token_revoke' token.pk %}">
                             {% csrf_token %}
-                            <button type="submit" class="btn-secondary shrink-0">Revoke</button>
+                            <button type="submit" class="btn-secondary shrink-0">{% if token.is_connection %}Disconnect{% else %}Revoke{% endif %}</button>
                         </form>
                     </li>
                 {% endfor %}
             </ul>
         {% endif %}
 
-        <form method="post" action="{% url 'api_token_create' %}" class="mt-4 flex gap-2">
+        <form method="post" action="{% url 'api_token_create' %}" class="mt-4">
             {% csrf_token %}
-            <input type="text" name="name" required maxlength="80" placeholder="What will use it, e.g. “Calendar scout”"
-                   class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500">
-            <button type="submit" class="btn-secondary shrink-0">Make a token</button>
+            <div class="flex gap-2">
+                <input type="text" name="name" required maxlength="80" placeholder="What will use it, e.g. “Calendar scout”"
+                       class="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500">
+                <button type="submit" class="btn-secondary shrink-0">Make a token</button>
+            </div>
+            {% if can_grant_moderate %}
+                <label class="mt-2 flex items-start gap-2 text-sm text-slate-600">
+                    <input type="checkbox" name="scopes" value="moderate" class="mt-0.5">
+                    <span>Also let it work the moderation queue. Leave this off for a key that only sends listings.</span>
+                </label>
+            {% endif %}
+            <p class="mt-2 text-xs text-slate-500">Up to {{ token_limit }} at a time.</p>
         </form>
     </div>
     {% endif %}

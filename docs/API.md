@@ -7,7 +7,9 @@ approves each one before anything is published.
 
 ## Getting a token
 
-Only moderators can hold one. Sign in, open your profile (click your name),
+Only a moderator's token works at `/api/`. (The same token also opens
+`/mcp/`, which offers this API as tools — see [MCP.md](MCP.md).) Sign in,
+open your profile (click your name),
 and under **API tokens** name the token after whatever will use it. The token
 is shown once, so copy it then. Revoke it on the same page. It stops working
 by itself if you stop being a moderator.

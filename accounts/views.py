@@ -17,6 +17,7 @@ from core.models import SiteConfig
 from .claim import site_is_claimed
 from .forms import ClaimForm, ProfileForm
 from .models import ApiToken
+from .tokens import at_limit, may_hold_token, offerable_scopes
 
 
 def _digest_status(user):
@@ -60,9 +61,15 @@ def profile(request):
             "passkey_count": Authenticator.objects.filter(
                 user=request.user, type=Authenticator.Type.WEBAUTHN
             ).count(),
+            "may_hold_token": may_hold_token(request.user),
             "api_tokens": (
-                request.user.api_tokens.active() if request.user.is_moderator else []
+                request.user.api_tokens.active()
+                if may_hold_token(request.user)
+                else []
             ),
+            "can_grant_moderate": ApiToken.MODERATE
+            in offerable_scopes(request.user),
+            "token_limit": ApiToken.MAX_LIVE_PER_USER,
             "api_url": f"{settings.SITE_BASE_URL.rstrip('/')}{reverse('api_index')}",
             # Popped, not read: the key exists nowhere else, and it should be
             # on screen exactly once.
@@ -82,15 +89,26 @@ def create_api_token(request):
     this response, so reloading the page that shows it does not post again
     and mint a second one.
 
-    Moderators only. An agent can submit far faster than a person, and the
-    queue it fills is the moderators' own time — so a key is something the
-    people who pay that cost hand themselves, not something any account can
-    mint. The API checks again on every request (see submissions.api), so a
-    token stops working the moment its owner stops being a moderator.
+    Who may hold one is `tokens.may_hold_token`. What it may do is the scope
+    ticked here: `submit` always, `moderate` only if asked for and only for a
+    moderator. A scope this person cannot have is refused outright rather
+    than dropped, because a form that was tampered with should not half-work.
+    Role is checked again on every use (`ApiToken.granted_scopes`), so the
+    moderate scope stops the moment its owner stops being a moderator.
     """
-    if not request.user.is_moderator:
-        raise PermissionDenied("Only moderators can make API tokens.")
-    _, key = ApiToken.issue(request.user, request.POST.get("name", ""))
+    if not may_hold_token(request.user):
+        raise PermissionDenied("This account cannot make API tokens.")
+    scopes = {ApiToken.SUBMIT, *request.POST.getlist("scopes")}
+    if not scopes <= set(offerable_scopes(request.user)):
+        raise PermissionDenied("That token would do more than this account may.")
+    if at_limit(request.user):
+        messages.error(
+            request,
+            f"You have {ApiToken.MAX_LIVE_PER_USER} tokens already. "
+            "Revoke one you no longer use first.",
+        )
+        return redirect(f"{reverse('profile')}#api")
+    _, key = ApiToken.issue(request.user, request.POST.get("name", ""), scopes)
     request.session["new_api_key"] = key
     return redirect(f"{reverse('profile')}#api")
 
@@ -101,7 +119,7 @@ def revoke_api_token(request, pk):
     token = get_object_or_404(request.user.api_tokens.active(), pk=pk)
     token.revoked_at = timezone.now()
     token.save(update_fields=["revoked_at"])
-    messages.success(request, f"“{token.name}” can no longer submit events.")
+    messages.success(request, f"“{token.name}” has been revoked.")
     return redirect(f"{reverse('profile')}#api")
 
 

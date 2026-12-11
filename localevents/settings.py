@@ -39,6 +39,12 @@ CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "hello@localhost")
 # the rest of the instance identity than to discover it in the Sites table.
 SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "http://localhost:8000")
 
+# Whether an ordinary verified account may make an API token. Off until the
+# agent tools that accept one are live and the abuse limits behind them have
+# landed: until then such a token opens nothing, and moderators can always
+# hold one.
+AGENT_TOKENS_FOR_ALL = os.environ.get("AGENT_TOKENS_FOR_ALL", "false").lower() == "true"
+
 # Map defaults. MAP_BBOX is "min_lat,min_lng,max_lat,max_lng" and doubles as the
 # region gate: geocoded events landing outside it get flagged for review rather
 # than silently published, which is what keeps a local site local.
@@ -106,6 +112,7 @@ INSTALLED_APPS = [
     "digest",
     "enrichment",
     "events",
+    "mcpserver",
     "moderation",
     "sponsors",
     "submissions",

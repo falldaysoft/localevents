@@ -269,6 +269,14 @@ class ModerationAction(models.Model):
     action = models.CharField(max_length=50)
     detail = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # Set when the actor's agent did this rather than the actor. "Alice, via
+    # her agent" is a different answer from "Alice" to the question this
+    # table exists for. Revoking the key leaves the row — and its name on
+    # `via`, because a revoked token is kept, only a deleted one is lost.
+    api_token = models.ForeignKey(
+        "accounts.ApiToken", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="moderation_actions",
+    )
 
     class Meta:
         ordering = ["-created_at"]
@@ -277,13 +285,16 @@ class ModerationAction(models.Model):
         return f"{self.action} by {self.actor or 'system'}"
 
     @classmethod
-    def record(cls, actor, action, submission=None, event=None, detail=""):
+    def record(
+        cls, actor, action, submission=None, event=None, detail="", token=None
+    ):
         return cls.objects.create(
             actor=actor,
             action=action,
             submission=submission,
             event=event,
             detail=detail[:300],
+            api_token=token,
         )
 
 
