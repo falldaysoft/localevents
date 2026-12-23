@@ -2,6 +2,7 @@ import json
 from datetime import date
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -12,7 +13,7 @@ from django.views.decorators.http import require_POST
 from core.models import SiteConfig
 from core.themes import template_name, theme_for
 from events import interest
-from events.models import Category, Event, Venue
+from events.models import Category, Event, Occurrence, Venue, occurrence_overlaps
 from events.services import toggle_interest
 
 from .filters import WHEN_CHOICES, EventFilter, active_venues
@@ -93,20 +94,27 @@ def event_detail(request, slug):
         slug=slug,
         status=Event.Status.PUBLISHED,
     )
-    occurrences = list(event.upcoming_occurrences()[:25])
+    # Cancelled dates included, unlike every listing: this is the page a reader
+    # comes back to from their calendar to check, and leaving the date out
+    # reads as "nothing scheduled" rather than "do not come".
+    dates = list(event.occurrences.filter(occurrence_overlaps(timezone.now())))
+    live = [o for o in dates if not o.is_cancelled]
+    is_cancelled = bool(dates) and not live
 
     return render(
         request,
         template_name(theme_for(request), "web/event_detail.html"),
         {
             "event": event,
-            "occurrences": occurrences,
-            "next_occurrence": occurrences[0] if occurrences else None,
+            "occurrences": dates[:25],
+            "is_cancelled": is_cancelled,
+            "next_occurrence": live[0] if live else None,
             "schema_json": json.dumps(
-                _schema_org(event, occurrences), ensure_ascii=False
+                _schema_org(event, live or dates, is_cancelled=is_cancelled),
+                ensure_ascii=False,
             ),
             "site_config": SiteConfig.load(),
-            "can_promote": _can_promote(request, event),
+            "can_promote": not is_cancelled and _can_promote(request, event),
             **_viewer(request),
         },
     )
@@ -186,9 +194,18 @@ def my_events(request):
     marked = interest.interested_event_ids(request)
     context = _listing(EventFilter(ids=marked), now, paged=False)
     shown = {e.pk for e in context["events"] + context["quiet"] + context["programs"]}
-    past = (
+    # Not in the listing means no live date, which is two different pieces of
+    # news: it has been, or it is still to come and has been called off.
+    unlisted = list(
         Event.objects.published()
         .filter(pk__in=marked - shown)
+        .annotate(
+            called_off=Exists(
+                Occurrence.objects.filter(
+                    occurrence_overlaps(now), event=OuterRef("pk"), is_cancelled=True
+                )
+            )
+        )
         .order_by("-created_at")
     )
 
@@ -201,7 +218,8 @@ def my_events(request):
     context.update(
         {
             "interested_ids": marked,
-            "past": list(past),
+            "cancelled": [e for e in unlisted if e.called_off],
+            "past": [e for e in unlisted if not e.called_off],
             "submissions": submissions,
             "site_config": SiteConfig.load(),
         }
@@ -211,7 +229,7 @@ def my_events(request):
     )
 
 
-def _schema_org(event, occurrences):
+def _schema_org(event, occurrences, *, is_cancelled=False):
     """schema.org Event markup.
 
     Worth the effort for a listing site: this is what puts events into search
@@ -225,7 +243,8 @@ def _schema_org(event, occurrences):
         "@type": "Event",
         "name": event.title,
         "description": event.summary or event.description[:300],
-        "eventStatus": "https://schema.org/EventScheduled",
+        "eventStatus": "https://schema.org/"
+        + ("EventCancelled" if is_cancelled else "EventScheduled"),
         # Always offline: this site does not list online events at all.
         "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
     }

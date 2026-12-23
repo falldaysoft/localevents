@@ -36,6 +36,7 @@
     <article class="le-detail">
         <div>
             <header>
+                {% if is_cancelled %}<p class="le-cancelled">This event has been cancelled.</p>{% endif %}
                 <h1>{{ event.title }}</h1>
                 {% if event.summary %}<p class="le-detail__lede">{{ event.summary }}</p>{% endif %}
                 <div style="margin-top:14px">{% include "themes/river/web/_interest_button.html" with full=True %}</div>
@@ -69,9 +70,9 @@
                 {% if occurrences %}
                     <ul>
                         {% for occurrence in occurrences %}
-                            <li {% if occurrence.is_cancelled %}class="le-occ--cancelled"{% endif %}>
-                                <time datetime="{{ occurrence.start|date:'c' }}">{% occurrence_when occurrence.start occurrence.end with_year=True %}</time>
-                                {% if occurrence.is_under_way %}<span class="le-flag le-flag--now">On now</span>{% endif %}
+                            <li>
+                                <time {% if occurrence.is_cancelled %}class="le-occ--cancelled" {% endif %}datetime="{{ occurrence.start|date:'c' }}">{% occurrence_when occurrence.start occurrence.end with_year=True %}</time>
+                                {% if occurrence.is_cancelled %}<span class="le-flag le-flag--cancelled">Cancelled</span>{% elif occurrence.is_under_way %}<span class="le-flag le-flag--now">On now</span>{% endif %}
                                 {% if occurrence.note %}<span class="le-where">&mdash; {{ occurrence.note }}</span>{% endif %}
                             </li>
                         {% endfor %}
@@ -110,11 +111,11 @@
             {% endif %}
 
             <div style="display:flex;flex-direction:column;gap:8px">
-                {% if event.ticket_url %}
+                {% if event.ticket_url and not is_cancelled %}
                     <a href="{{ event.ticket_url }}" class="le-btn" style="justify-content:center" rel="nofollow noopener">Tickets</a>
                 {% endif %}
                 {% if event.source_url %}
-                    <a href="{{ event.source_url }}" class="le-btn le-source-link{% if event.ticket_url %} le-btn--quiet{% endif %}" rel="nofollow noopener">
+                    <a href="{{ event.source_url }}" class="le-btn le-source-link{% if event.ticket_url and not is_cancelled %} le-btn--quiet{% endif %}" rel="nofollow noopener">
                         <span>Event website <span aria-hidden="true">↗</span></span>
                         {% with host=event.source_url|hostname %}{% if host %}<span class="le-source-link__host">{{ host }}</span>{% endif %}{% endwith %}
                     </a>

@@ -41,6 +41,15 @@
         </p>
         {% theme_include "web/_listing.html" %}
 
+        {% if cancelled %}
+            <h3 class="mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Cancelled</h3>
+            <ul class="mt-2 space-y-1 text-sm">
+                {% for event in cancelled %}
+                    <li><a href="{% url 'event_detail' event.slug %}" class="underline hover:text-slate-900">{{ event.title }}</a></li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
         {% if past %}
             <h3 class="mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Already happened</h3>
             <ul class="mt-2 space-y-1 text-sm">

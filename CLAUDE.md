@@ -612,6 +612,12 @@ default, always or never when `User.color_mode` (Appearance, on the profile
 page) says so. A theme with its own stylesheet needs a `dark_stylesheet` too,
 or it stays light for everyone.
 
+**A cancelled date shows on the event's own page and nowhere else.** Listings
+drop it, but the event page is where a reader who has it in their calendar
+comes to check, so `event_detail` does not use `upcoming_occurrences`. When
+every date still to come is cancelled the page says so at the top, drops the
+Tickets button, and its schema.org status is `EventCancelled`.
+
 **The `river` theme groups by day, and that is why featured listings sit
 above the list rather than in it.** `main_feed` is ordered by `-prominence,
 next_start`, so grouping it directly would emit the same date twice and print

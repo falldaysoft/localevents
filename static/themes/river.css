@@ -739,7 +739,8 @@
 /* A deeper red than --coral. White on --coral measures 3.37, which is fine
    for a large heading and not for a 12.5px badge; this reaches 5.9. --coral
    itself stays as it is for the dot, which carries no text. */
-[data-theme="river"] .le-flag--now {
+[data-theme="river"] .le-flag--now,
+[data-theme="river"] .le-flag--cancelled {
   background: var(--coral-deep);
   color: #fff;
   padding: 4px 12px;
@@ -1036,6 +1037,17 @@
 [data-theme="river"] .le-occ--cancelled {
   text-decoration: line-through;
   color: var(--ink-2);
+}
+
+[data-theme="river"] .le-cancelled {
+  background: var(--coral-deep);
+  color: #fff;
+  border-radius: 18px;
+  padding: 12px 20px;
+  margin-bottom: 16px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
 }
 
 /* ── Footer ────────────────────────────────────────────────────────────── */

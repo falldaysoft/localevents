@@ -34,6 +34,9 @@
     <article class="grid gap-6 md:grid-cols-3">
         <div class="md:col-span-2">
             <header>
+                {% if is_cancelled %}
+                    <p class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 font-medium text-red-800">This event has been cancelled.</p>
+                {% endif %}
                 <h1 class="text-3xl font-semibold tracking-tight">{{ event.title }}</h1>
                 {% if event.summary %}
                     <p class="mt-2 text-lg text-slate-600">{{ event.summary }}</p>
@@ -83,9 +86,11 @@
                 {% if occurrences %}
                     <ul class="mt-2 space-y-1 text-sm">
                         {% for occurrence in occurrences %}
-                            <li class="{% if occurrence.is_cancelled %}text-slate-400 line-through{% endif %}">
-                                <time datetime="{{ occurrence.start|date:'c' }}">{% occurrence_when occurrence.start occurrence.end with_year=True %}</time>
-                                {% if occurrence.is_under_way %}
+                            <li>
+                                <time {% if occurrence.is_cancelled %}class="text-slate-500 line-through" {% endif %}datetime="{{ occurrence.start|date:'c' }}">{% occurrence_when occurrence.start occurrence.end with_year=True %}</time>
+                                {% if occurrence.is_cancelled %}
+                                    <span class="chip bg-red-100 text-red-800">Cancelled</span>
+                                {% elif occurrence.is_under_way %}
                                     <span class="chip bg-rose-100 text-rose-800">On now</span>
                                 {% endif %}
                                 {% if occurrence.note %}<span class="text-slate-500">— {{ occurrence.note }}</span>{% endif %}
@@ -133,11 +138,11 @@
             {% endif %}
 
             <div class="space-y-2">
-                {% if event.ticket_url %}
+                {% if event.ticket_url and not is_cancelled %}
                     <a href="{{ event.ticket_url }}" class="btn-primary w-full" rel="nofollow noopener">Tickets</a>
                 {% endif %}
                 {% if event.source_url %}
-                    <a href="{{ event.source_url }}" class="{% if event.ticket_url %}btn-secondary{% else %}btn-primary{% endif %} w-full flex-col gap-0" rel="nofollow noopener">
+                    <a href="{{ event.source_url }}" class="{% if event.ticket_url and not is_cancelled %}btn-secondary{% else %}btn-primary{% endif %} w-full flex-col gap-0" rel="nofollow noopener">
                         <span>Event website <span aria-hidden="true">↗</span></span>
                         {% with host=event.source_url|hostname %}{% if host %}<span class="text-xs font-normal opacity-75">{{ host }}</span>{% endif %}{% endwith %}
                     </a>

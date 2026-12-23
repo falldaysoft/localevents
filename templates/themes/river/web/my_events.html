@@ -40,6 +40,17 @@
         </p>
         {% theme_include "web/_listing.html" %}
 
+        {% if cancelled %}
+            <div class="le-panel" style="margin-top:20px">
+                <h2>Cancelled</h2>
+                <ul>
+                    {% for event in cancelled %}
+                        <li><a href="{% url 'event_detail' event.slug %}">{{ event.title }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
         {% if past %}
             <div class="le-panel" style="margin-top:20px">
                 <h2>Already happened</h2>
