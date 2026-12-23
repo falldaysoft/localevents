@@ -6,7 +6,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404
+from django.http import Http404, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -58,6 +58,7 @@ def profile(request):
         "accounts/profile.html",
         {
             "form": form,
+            "color_modes": request.user.ColorMode.choices,
             "passkey_count": Authenticator.objects.filter(
                 user=request.user, type=Authenticator.Type.WEBAUTHN
             ).count(),
@@ -78,6 +79,19 @@ def profile(request):
         },
         status=status,
     )
+
+
+@login_required
+@require_POST
+def set_color_mode(request):
+    """Follow the device, or always light, or always dark."""
+    mode = request.POST.get("color_mode")
+    if mode not in request.user.ColorMode.values:
+        return HttpResponseBadRequest("Unknown appearance.")
+    request.user.color_mode = mode
+    request.user.save(update_fields=["color_mode"])
+    # No message: the page coming back in the new colours is the answer.
+    return redirect(f"{reverse('profile')}#appearance")
 
 
 @login_required

@@ -34,6 +34,14 @@
   --moss: #3f7d5a;
   --ink: #17262e;
   --ink-2: #5a6e78;
+  /* Roles rather than hues, so river-dark.css can move them on their own:
+     --heading is --deep used as text, --selected is --deep behind a chosen
+     chip, and neither can follow --deep, which stays dark in both modes. */
+  --card: #ffffff;
+  --heading: #123a4f;
+  --selected: #123a4f;
+  --rule: #ddcdb8;
+  --pager-ring: #c9dce6;
 
   --font-display: "Figtree", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Manrope", ui-sans-serif, system-ui, sans-serif;
@@ -155,12 +163,13 @@
 
 [data-theme="river"] .le-btn--quiet {
   background: transparent;
-  color: var(--deep);
+  color: var(--heading);
   box-shadow: inset 0 0 0 1.5px var(--sand-3);
 }
 
 [data-theme="river"] .le-btn--quiet:hover {
-  background: #fff;
+  background: var(--card);
+  color: var(--heading);
 }
 
 /* The source page is where the organiser's own details live, so it reads as
@@ -259,7 +268,7 @@
 [data-theme="river"] .le-filters input[type="search"],
 [data-theme="river"] .le-filters select {
   border: 0;
-  background: #fff;
+  background: var(--card);
   border-radius: 999px;
   padding: 12px 20px;
   font-family: var(--font-body);
@@ -303,7 +312,7 @@
   display: inline-flex;
   align-items: center;
   border: 0;
-  background: #fff;
+  background: var(--card);
   padding: 11px 19px;
   border-radius: 999px;
   box-shadow: inset 0 0 0 1.5px var(--sand-3);
@@ -311,7 +320,7 @@
   font-weight: 600;
   font-size: 14.5px;
   line-height: 1;
-  color: var(--deep);
+  color: var(--heading);
   cursor: pointer;
 }
 
@@ -339,7 +348,7 @@
 }
 
 [data-theme="river"] .le-catbox:checked + .le-chip {
-  background: var(--deep);
+  background: var(--selected);
   color: #fff;
   box-shadow: none;
 }
@@ -367,13 +376,13 @@
   min-height: 44px;
   padding: 0 18px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--card);
   box-shadow: inset 0 0 0 1.5px var(--sand-3);
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 14.5px;
   line-height: 1;
-  color: var(--deep);
+  color: var(--heading);
   white-space: nowrap;
 }
 
@@ -481,7 +490,7 @@
   font-weight: 700;
   font-size: 22px;
   letter-spacing: -0.025em;
-  color: var(--deep);
+  color: var(--heading);
   white-space: nowrap;
 }
 
@@ -535,7 +544,7 @@
 }
 
 [data-theme="river"] .le-fold > summary:hover {
-  color: var(--deep);
+  color: var(--heading);
 }
 
 [data-theme="river"] .le-fold > summary:focus-visible {
@@ -545,7 +554,7 @@
 }
 
 [data-theme="river"] .le-fold[open] > summary {
-  color: var(--deep);
+  color: var(--heading);
 }
 
 [data-theme="river"] .le-list--quiet {
@@ -574,7 +583,7 @@
   grid-template-columns: 1fr auto;
   gap: 0;
   align-items: center;
-  background: #fff;
+  background: var(--card);
   border-radius: 26px;
   margin-bottom: 11px;
   padding: 16px 22px 16px 26px;
@@ -691,7 +700,7 @@
   color: var(--ink);
   color: color-mix(in srgb, var(--tint, var(--ink)) 55%, var(--ink));
   background: var(--sand-2);
-  background: color-mix(in srgb, var(--tint, var(--ink-2)) 13%, #fff);
+  background: color-mix(in srgb, var(--tint, var(--ink-2)) 13%, var(--card));
 }
 
 /* Capped: `price_display` is free text, and a submitter explaining their
@@ -870,8 +879,8 @@
   background: linear-gradient(
     90deg,
     transparent,
-    #ddcdb8 18%,
-    #ddcdb8 82%,
+    var(--rule) 18%,
+    var(--rule) 82%,
     transparent
   );
 }
@@ -881,7 +890,7 @@
   font-weight: 700;
   font-size: 24px;
   letter-spacing: -0.03em;
-  color: var(--deep);
+  color: var(--heading);
 }
 
 [data-theme="river"] .le-section__lede {
@@ -897,7 +906,7 @@
   gap: 14px;
   align-items: baseline;
   padding: 14px 20px;
-  background: #fff;
+  background: var(--card);
   border-radius: 18px;
   margin-bottom: 8px;
   box-shadow: 0 1px 2px rgba(23, 38, 46, 0.05);
@@ -931,7 +940,7 @@
 }
 
 [data-theme="river"] .le-empty {
-  background: #fff;
+  background: var(--card);
   border-radius: 26px;
   padding: 28px;
   text-align: center;
@@ -995,7 +1004,7 @@
 }
 
 [data-theme="river"] .le-panel {
-  background: #fff;
+  background: var(--card);
   border-radius: 24px;
   padding: 20px 22px;
   margin-bottom: 12px;
@@ -1269,7 +1278,7 @@
   font-weight: 700;
   font-size: 22px;
   letter-spacing: -0.025em;
-  color: var(--deep);
+  color: var(--heading);
 }
 
 /* ── Pager ─────────────────────────────────────────────────────────────── */
@@ -1292,11 +1301,11 @@
   display: inline-block;
   padding: 12px 22px;
   border-radius: 999px;
-  background: #fff;
-  color: var(--river-deep);
+  background: var(--card);
+  color: var(--heading);
   font-weight: 600;
   text-decoration: none;
-  box-shadow: 0 1px 2px rgba(23, 38, 46, 0.08), inset 0 0 0 1.5px #c9dce6;
+  box-shadow: 0 1px 2px rgba(23, 38, 46, 0.08), inset 0 0 0 1.5px var(--pager-ring);
 }
 
 [data-theme="river"] .le-pager__later:hover {

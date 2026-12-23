@@ -27,6 +27,24 @@
         </form>
     </div>
 
+    {% if THEME.has_dark %}
+    <div id="appearance" class="mt-4 card">
+        <h2 class="font-semibold">Appearance</h2>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm">
+            <p class="text-slate-500">Automatic follows your device's light or dark setting.</p>
+            <form method="post" action="{% url 'set_color_mode' %}"
+                  class="inline-flex shrink-0 divide-x divide-slate-300 overflow-hidden rounded-lg border border-slate-300 font-medium">
+                {% csrf_token %}
+                {% for value, label in color_modes %}
+                    <button type="submit" name="color_mode" value="{{ value }}"
+                            aria-pressed="{% if user.color_mode == value %}true{% else %}false{% endif %}"
+                            class="px-3 py-2 {% if user.color_mode == value %}bg-slate-900 text-white{% else %}text-slate-700 hover:bg-slate-100{% endif %}">{{ label }}</button>
+                {% endfor %}
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
     <div class="mt-4 card">
         <h2 class="font-semibold">Security</h2>
         <ul class="mt-4 divide-y divide-slate-100 text-sm">

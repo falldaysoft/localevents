@@ -15,7 +15,17 @@ class User(AbstractUser):
     listing — it is never used to authenticate.
     """
 
+    class ColorMode(models.TextChoices):
+        AUTO = "auto", "Automatic"
+        LIGHT = "light", "Light"
+        DARK = "dark", "Dark"
+
     email = models.EmailField("email address", unique=True)
+    # On the account rather than in a cookie, so it follows the person to
+    # their other devices. base.html is what reads it.
+    color_mode = models.CharField(
+        max_length=5, choices=ColorMode.choices, default=ColorMode.AUTO
+    )
 
     def __str__(self):
         return self.username or self.email

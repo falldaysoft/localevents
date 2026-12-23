@@ -1,0 +1,51 @@
+/* River after dark: the same water, with the sand gone to riverbed.
+ *
+ * Only colours, and nearly all of them tokens river.css already reads.
+ * Applied by the <link>'s media attribute in base.html, after dark.css and
+ * river.css. --deep, --peach and the other colours of the nav, hero and
+ * featured card are not repeated, because those are dark in both modes.
+ */
+
+[data-theme="river"] {
+  --sand: #0d1a21;
+  --sand-2: #14252e;
+  --sand-3: #33505f;
+  --card: #172a34;
+  --ink: #e9f0f3;
+  --ink-2: #a3b7c1;
+  --heading: #b5d8e8;
+  --selected: #2b6d8d;
+  --river: #72b8d8;
+  --moss: #83c79f;
+  --rule: #2c4350;
+  --pager-ring: #33505f;
+
+  /* The deeper hues disappear into a dark card as a spine. */
+  --cat-music: #a583d6;
+  --cat-arts-theatre: #d676a4;
+  --cat-markets: #63ab82;
+  --cat-sports-outdoors: #45aab0;
+  --cat-learning: #6aa2dc;
+  --cat-community: #5aa9d0;
+  --cat-volunteering: #74ad7c;
+  --cat-nightlife: #8d82d0;
+
+  /* The shared pages use the slate utilities; these pull their surfaces
+     toward River's so a moderation card sits on the same ground. */
+  --white: 23 42 52;
+  --slate-50: 13 26 33;
+  --slate-100: 38 62 75;
+  --slate-200: 44 67 80;
+  --slate-300: 72 98 112;
+}
+
+/* River colours every link, which in the light sits legibly enough on a
+   near-black button. Here that button is pale and the link colour is too. */
+[data-theme="river"] a.btn-primary,
+[data-theme="river"] a.bg-slate-900 {
+  color: rgb(var(--white));
+}
+
+[data-theme="river"] .le-day__wave {
+  opacity: 0.25;
+}

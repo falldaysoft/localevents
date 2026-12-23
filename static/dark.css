@@ -1,0 +1,96 @@
+/* Dark mode for the shared templates.
+ *
+ * There is no media query in here on purpose: base.html decides when this
+ * file applies, through the <link>'s own media attribute, so "follow the
+ * device" and "always dark" are one set of rules rather than two copies.
+ *
+ * The scale is inverted, not dimmed: slate-50 is the page ground and
+ * slate-900 the strongest text, as in the light palette. "White" is the card
+ * surface, so text-white on bg-slate-900 becomes dark text on a pale button.
+ */
+
+:root {
+  --white: 30 41 59;
+  --slate-50: 15 23 42;
+  --slate-100: 51 65 85;
+  --slate-200: 63 78 100;
+  --slate-300: 84 100 122;
+  --slate-400: 123 138 160;
+  --slate-500: 156 170 190;
+  --slate-600: 176 189 206;
+  --slate-700: 203 213 225;
+  --slate-800: 226 232 240;
+  --slate-900: 241 245 249;
+
+  --amber-50: 58 42 18;
+  --amber-100: 78 54 16;
+  --amber-200: 120 83 24;
+  --amber-600: 245 158 11;
+  --amber-700: 251 191 36;
+  --amber-800: 252 211 77;
+  --amber-900: 253 230 138;
+
+  --red-50: 62 27 34;
+  --red-100: 84 30 37;
+  --red-200: 127 46 52;
+  --red-300: 160 62 67;
+  --red-600: 248 128 128;
+  --red-700: 252 146 146;
+  --red-800: 254 178 178;
+  --red-900: 254 202 202;
+
+  --emerald-50: 14 50 44;
+  --emerald-100: 16 68 57;
+  --emerald-200: 22 94 77;
+  --emerald-800: 110 231 183;
+  --emerald-900: 167 243 208;
+
+  --sky-50: 17 48 72;
+  --sky-200: 27 84 120;
+  --sky-800: 125 211 252;
+  --sky-900: 186 230 253;
+
+  --rose-100: 88 29 49;
+  --rose-800: 253 164 175;
+}
+
+/* Fields carry no background class, so they would take the browser's own
+   mid-grey. :where() keeps this weaker than any utility class. */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+  background-color: rgb(var(--slate-50));
+}
+
+/* ── Map ───────────────────────────────────────────────────────────────── */
+
+/* Tiles come from whichever server the instance names, so there is no dark
+   set to ask for. Inverting and turning the hue back keeps water blue and
+   parks green. The pins are in another pane and keep their colour. The html
+   prefix outranks leaflet.css, which a page loads after this file. */
+html .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.95) contrast(0.88);
+}
+
+html .leaflet-container {
+  background: rgb(var(--slate-50));
+}
+
+html .leaflet-popup-content-wrapper,
+html .leaflet-popup-tip {
+  background: rgb(var(--white));
+  color: rgb(var(--slate-900));
+}
+
+html .leaflet-container a {
+  color: rgb(var(--sky-800));
+}
+
+html .leaflet-container .leaflet-bar a {
+  background: rgb(var(--white));
+  color: rgb(var(--slate-900));
+  border-color: rgb(var(--slate-300));
+}
+
+html .leaflet-container .leaflet-control-attribution {
+  background: rgb(var(--slate-50) / 0.85);
+  color: rgb(var(--slate-600));
+}

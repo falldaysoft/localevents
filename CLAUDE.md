@@ -601,6 +601,17 @@ rather than one a deploy makes for them. An unknown slug falls back to the
 default instead of raising, so a theme retired from a later release leaves a
 plain site rather than a 500 on every page.
 
+**Dark mode is a set of stylesheets, and there are no `dark:` classes.**
+`static/palette.js` points the Tailwind shades the templates use at CSS
+variables, and `static/dark.css` inverts them, so `bg-white` means "card
+surface" and `text-white` on `bg-slate-900` becomes dark text on a pale
+button. A shade missing from both files stays light in the dark;
+`tests/test_dark_mode.py` fails when a template uses one. `base.html` decides
+when they apply through the `<link>`'s `media`: the device's setting by
+default, always or never when `User.color_mode` (Appearance, on the profile
+page) says so. A theme with its own stylesheet needs a `dark_stylesheet` too,
+or it stays light for everyone.
+
 **The `river` theme groups by day, and that is why featured listings sit
 above the list rather than in it.** `main_feed` is ordered by `-prominence,
 next_start`, so grouping it directly would emit the same date twice and print

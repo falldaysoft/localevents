@@ -29,7 +29,7 @@ def test_nothing_is_injected_by_default(client):
     head = body[: body.index("</head>")]
 
     assert "SITE_HEAD_HTML" not in body
-    assert head.count("<script") == 3, "the base template's own three, and no more"
+    assert head.count("<script") == 4, "the base template's own four, and no more"
 
 
 @pytest.mark.django_db

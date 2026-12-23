@@ -31,6 +31,10 @@ class Theme:
     # Static path, relative to STATIC_URL. None means "the built-in look",
     # which is styled by the utility classes already in the templates.
     stylesheet: str | None = None
+    # The same look after dark, layered over `stylesheet`. A theme that has one
+    # and not the other stays light for everyone: its own colours would not
+    # move while the shared ones did, and half-dark is unreadable.
+    dark_stylesheet: str | None = None
     # A full <link> href for a webfont, or None to use the built-in family.
     # Kept as a URL rather than a family name because the theme's stylesheet
     # is what names the family, and the two have to agree.
@@ -40,6 +44,11 @@ class Theme:
     def has_templates(self) -> bool:
         """Whether this theme ships template overrides."""
         return self.slug != DEFAULT_THEME
+
+    @property
+    def has_dark(self) -> bool:
+        """Whether this theme can be shown dark at all."""
+        return self.stylesheet is None or self.dark_stylesheet is not None
 
 
 DEFAULT_THEME = "classic"
@@ -61,6 +70,7 @@ THEMES: dict[str, Theme] = {
             "and listings grouped under the day they fall on."
         ),
         stylesheet="themes/river.css",
+        dark_stylesheet="themes/river-dark.css",
         font_css=(
             "https://fonts.googleapis.com/css2"
             "?family=Figtree:wght@400;500;600;700;800"

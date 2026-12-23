@@ -7,12 +7,16 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    {# Tells the browser which way to draw scrollbars, form controls and the   #}
+    {# blank page before any stylesheet arrives.                               #}
+    <meta name="color-scheme" content="{% if not THEME.has_dark or user.color_mode == 'light' %}light{% elif user.color_mode == 'dark' %}dark{% else %}light dark{% endif %}">
     <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
     <meta name="description" content="{% block description %}{{ SITE_TAGLINE }}{% endblock %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{% static 'palette.js' %}"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3/dist/cdn.min.js"></script>
     <script src="https://unpkg.com/htmx.org@2/dist/htmx.min.js"></script>
     <style type="text/tailwindcss">
@@ -26,6 +30,13 @@
     </style>
     {% if THEME.font_css %}<link href="{{ THEME.font_css }}" rel="stylesheet">{% endif %}
     {% if THEME.stylesheet %}<link rel="stylesheet" href="{% static THEME.stylesheet %}">{% endif %}
+    {# Dark mode is these files and their media attribute: the device decides  #}
+    {# unless the account has chosen, and choosing light leaves them out.      #}
+    {# Someone signed out has no color_mode, which reads as automatic.         #}
+    {% if THEME.has_dark and user.color_mode != "light" %}
+        <link rel="stylesheet" href="{% static 'dark.css' %}" media="{% if user.color_mode == 'dark' %}all{% else %}(prefers-color-scheme: dark){% endif %}">
+        {% if THEME.dark_stylesheet %}<link rel="stylesheet" href="{% static THEME.dark_stylesheet %}" media="{% if user.color_mode == 'dark' %}all{% else %}(prefers-color-scheme: dark){% endif %}">{% endif %}
+    {% endif %}
     {% block head %}{% endblock %}
     {# Last in <head> so an instance can override anything above it. Raw HTML #}
     {# from SiteConfig, editable by superusers only — see                     #}
