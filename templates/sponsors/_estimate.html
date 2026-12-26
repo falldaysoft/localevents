@@ -1,6 +1,6 @@
 {% load humanize %}
 <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-    <p class="font-medium">What to expect</p>
+    <p class="font-medium">Estimated traffic</p>
     {% if estimate.views is not None %}
         <p class="mt-1">The front page opened with it about <strong>{{ estimate.views|intcomma }}</strong> time{{ estimate.views|pluralize }}{% if per_week %} in the week{% else %} over the run{% endif %}.</p>
     {% elif not email_only %}
@@ -11,5 +11,5 @@
     {% elif email_only %}
         <p class="mt-1">The weekly email has no readers to estimate from yet.</p>
     {% endif %}
-    <p class="mt-1 text-slate-500">{% if estimate.views is not None %}From the last {{ estimate.basis_days }} days, robots left out. {% endif %}An estimate, not a promise.</p>
+    {% if estimate.views is not None %}<p class="mt-1 text-slate-500">From the last {{ estimate.basis_days }} days, robots left out.</p>{% endif %}
 </div>
