@@ -76,6 +76,13 @@ class EventDraft(BaseModel):
         description="Zero or more slugs from the supplied list. Do not invent.",
     )
 
+    keywords: str = Field(
+        default="", max_length=500,
+        description="Comma-separated words a person might search for that "
+        "the title does not already say: what the event is, the activity, "
+        "the craft or the genre, who it is for. Lowercase, at most a dozen.",
+    )
+
     occurrences: list[ExtractedOccurrence] = Field(
         default_factory=list,
         description="Every date the page states, soonest first.",

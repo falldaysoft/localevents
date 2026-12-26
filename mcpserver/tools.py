@@ -74,6 +74,12 @@ LISTING = {
     "price_note": {"type": "string"},
     "is_family_friendly": {"type": "boolean"},
     "accessibility_notes": {"type": "string"},
+    "keywords": {
+        "type": "string",
+        "description": "Comma-separated words a reader might search for that "
+        "the listing does not say (a potters' guild sale: pottery, ceramics, "
+        "crafts). Searched, never shown.",
+    },
     "source_url": {
         "type": "string",
         "description": "The page the event was read from.",

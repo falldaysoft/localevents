@@ -130,6 +130,12 @@
                         </p>
                     {% endif %}
 
+                    {% if event.keywords %}
+                        <p class="text-sm text-slate-600">
+                            <span class="text-slate-500">Search keywords:</span> {{ event.keywords }}
+                        </p>
+                    {% endif %}
+
                     {% if event.categories.all %}
                         <div class="flex flex-wrap gap-2 pt-1">
                             {% for category in event.categories.all %}

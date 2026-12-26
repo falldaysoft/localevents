@@ -192,6 +192,10 @@ def index(request):
             "price_note": "string",
             "is_family_friendly": "boolean",
             "accessibility_notes": "string",
+            "keywords": "string of comma-separated words, or a list of "
+            "strings: other words a reader might search for that the title "
+            "does not say (a potters' guild sale: pottery, ceramics, "
+            "crafts). Never shown, only searched.",
             "source_url": "string, the page the event was read from",
             "ticket_url": "string",
             "source_text": f"string up to {MAX_SOURCE_TEXT} characters: the "

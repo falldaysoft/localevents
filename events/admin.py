@@ -93,7 +93,7 @@ class EventAdmin(admin.ModelAdmin):
         "is_commercial",
         "categories",
     )
-    search_fields = ("title", "summary", "description", "venue__name", "organizer__name")
+    search_fields = ("title", "summary", "description", "venue__name", "organizer__name", "keywords")
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("categories",)
     inlines = [OccurrenceInline]
@@ -109,7 +109,7 @@ class EventAdmin(admin.ModelAdmin):
         (
             "Audience",
             {"fields": ("categories", "age_min", "age_max", "is_family_friendly",
-                        "accessibility_notes")},
+                        "accessibility_notes", "keywords")},
         ),
         (
             "Placement",
@@ -146,8 +146,27 @@ class EventAdmin(admin.ModelAdmin):
 
     actions = [
         "publish", "feature", "send_to_quiet", "send_to_background",
-        "refresh_from_source",
+        "refresh_from_source", "write_keywords",
     ]
+
+    @admin.action(description="Write search keywords where there are none")
+    def write_keywords(self, request, queryset):
+        """Queue a keyword read for every selected listing without keywords.
+
+        For the listings that predate the field. One small model call each,
+        against the same daily spend cap as everything else. Listings that
+        already have keywords are left alone, so selecting everything is safe.
+        """
+        from enrichment.keywords import fill_keywords
+
+        missing = list(queryset.filter(keywords="").values_list("pk", flat=True))
+        for pk in missing:
+            fill_keywords.enqueue(pk)
+        self.message_user(
+            request,
+            f"{len(missing)} listing(s) queued for keywords; "
+            f"{queryset.count() - len(missing)} already had some.",
+        )
 
     @admin.action(description="Read the source page again")
     def refresh_from_source(self, request, queryset):

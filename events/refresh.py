@@ -31,6 +31,7 @@ from django.db import transaction
 from django.tasks import task
 from django.utils import timezone
 
+from events.keywords import clean_keywords
 from events.models import Category, EventRefresh
 from events.services import organizer_for, set_occurrences, venue_for
 from events.templatetags.event_dates import occurrence_when
@@ -245,6 +246,10 @@ def changes_for(refresh):
     if categories is not None:
         changes.append(categories)
 
+    keywords = _keywords_change(event, draft)
+    if keywords is not None:
+        changes.append(keywords)
+
     dates = _date_change(event, draft)
     if dates is not None:
         changes.append(dates)
@@ -298,6 +303,33 @@ def _organizer_change(event, draft):
         [current.name] if current else ["— nothing on record —"],
         [name],
         apply,
+    )
+
+
+def _keywords_change(event, draft):
+    """Keywords, only ever added to, for the reason categories are.
+
+    A moderator may have written in the word readers actually use. A re-read
+    that did not think of it is no reason to forget it.
+    """
+    current = clean_keywords(event.keywords)
+    have = set(current.split(", ")) if current else set()
+    extra = [
+        word for word in clean_keywords(draft.keywords or "").split(", ")
+        if word and word not in have
+    ]
+    if not extra:
+        return None
+    merged = clean_keywords(", ".join([current, *extra]))
+    if merged == current:
+        return None  # nothing new fit within the length cap
+
+    return Change(
+        "keywords",
+        "Search keywords",
+        [current] if current else ["— none —"],
+        [merged],
+        _setter("keywords", merged),
     )
 
 

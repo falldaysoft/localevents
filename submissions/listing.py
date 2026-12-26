@@ -34,7 +34,7 @@ from .tasks import enrich_submission
 TEXT_FIELDS = (
     "title", "summary", "description", "venue_name", "venue_address",
     "venue_city", "organizer_name", "price_note", "accessibility_notes",
-    "source_url", "ticket_url",
+    "keywords", "source_url", "ticket_url",
 )
 BOOLEAN_FIELDS = ("is_series", "is_free", "is_family_friendly")
 OTHER_FIELDS = ("occurrences", "categories", "source_text", "note", "dry_run")
@@ -225,6 +225,14 @@ def validate(payload):
         value = payload.get(name)
         if value is None:
             continue
+        # A list of words is the natural JSON for keywords, so take it as well
+        # as the form's comma-separated string.
+        if (
+            name == "keywords"
+            and isinstance(value, list)
+            and all(isinstance(item, str) for item in value)
+        ):
+            value = ", ".join(value)
         if not isinstance(value, str):
             errors[name] = ["Must be a string."]
             continue

@@ -209,6 +209,7 @@ def _initial_from_event(event):
         "price_note": event.price_note,
         "is_family_friendly": event.is_family_friendly,
         "accessibility_notes": event.accessibility_notes,
+        "keywords": event.keywords,
         "categories": list(event.categories.values_list("pk", flat=True)),
         "source_url": event.source_url,
         "ticket_url": event.ticket_url,
@@ -281,6 +282,7 @@ def _initial_from_draft(draft):
         "price_note": draft.get("price_note", ""),
         "is_family_friendly": draft.get("is_family_friendly", False),
         "accessibility_notes": draft.get("accessibility_notes", ""),
+        "keywords": draft.get("keywords", ""),
         "categories": category_ids,
         "ticket_url": draft.get("ticket_url", ""),
     }

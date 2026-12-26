@@ -67,6 +67,12 @@ the page states one.
 - Include the year exactly as the page gives it. If the page shows a date with \
 no year, use the next occurrence of that date in the future — never a past one.
 - Use category slugs only from the list provided. If none fit, return none.
+- keywords are the one field where you may go beyond the page's wording. \
+They are never shown to readers. They only help search find the event. Give \
+the other words someone might type for it: the activity and its \
+everyday forms (a potters' guild sale: pottery, ceramics, clay, handmade, \
+crafts, market), the genre, who it suits (kids, seniors). Do not repeat the \
+title's words, and do not add places, dates or prices.
 - Put anything ambiguous in notes_for_submitter, addressed to the person who \
 submitted the link.
 """

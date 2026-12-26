@@ -142,6 +142,7 @@ def edit_post(event, rows=None, initial=None, total=None, **overrides):
         "status": event.status,
         "price_note": event.price_note,
         "accessibility_notes": event.accessibility_notes,
+        "keywords": event.keywords,
         "source_url": event.source_url,
         "ticket_url": event.ticket_url,
         "image_url": event.image_url,
