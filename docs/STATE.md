@@ -29,6 +29,7 @@ Last updated after the multi-day work that followed Phase 4.
 | mail servers in the admin (`MailConfig`), Test buttons for SMTP and IMAP | done | this commit |
 | weekly email: signup, per-reader content, sending, moderator screens, master switch, each run's plain copy kept (localevents.14.1–14.5) | done | this commit |
 | sponsorships: Promote an event, Stripe Checkout held until approval, moderator queue (localevents.19.1–19.3) | done; review findings 1–9 fixed with regression tests; not yet run against Stripe | this commit |
+| sponsorships: weekly email sponsor, timeline ads, live results and summary for sponsors, terms page, setup guide (localevents.19.4–19.7) | done; seen in a browser with demo data, not yet bought through Stripe | this commit |
 | search keywords: `Event.keywords` from extraction, schema.org, a follow-up read and a backfill (localevents.22) | done; tested, not yet run against a real model | this commit |
 | 5 — feed importers | **next** | |
 | 6 — outbound feeds (ICS/RSS/JSON) | not started | |
@@ -87,6 +88,11 @@ viewer's stars to everyone.
   header, so it actually runs where Alpine could not.
 
 ## Not verified
+
+- **The weekly sponsor products have not been bought through Stripe.** They
+  share promotion's checkout and approval code, and the tests fake Stripe. Do
+  one test-mode purchase of each (steps in `docs/SPONSORS.md`) before turning
+  them on. Nor has a real email carried a sponsor block or a counted link.
 
 - **Search keywords have not met a real model.** The prompts (the rule
   added to extraction's `SYSTEM_PROMPT`, and `enrichment/keywords.py`'s own)

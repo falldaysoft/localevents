@@ -1,13 +1,14 @@
 """The sponsorship queue. Every view is behind `moderator_required`."""
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from moderation.permissions import moderator_required
 
-from . import services
+from . import results, services
 from .forms import DecisionForm
 from .models import SponsorOrder
 
@@ -24,7 +25,7 @@ VIEWS = {
         "Running and booked",
         lambda qs, today: qs.filter(status=Status.APPROVED, ends_on__gte=today).order_by("starts_on"),
     ),
-    "all": ("All", lambda qs, today: qs.exclude(status=Status.CHECKOUT)[:200]),
+    "all": ("All", lambda qs, today: qs.exclude(status__in=[Status.DRAFT, Status.CHECKOUT])[:200]),
 }
 
 
@@ -64,15 +65,17 @@ def detail(request, pk):
     order = get_object_or_404(
         SponsorOrder.objects.select_related("event", "buyer", "decided_by"), pk=pk
     )
-    others = []
-    if order.product == SponsorOrder.Product.PROMOTE_EVENT:
-        others = (
-            SponsorOrder.objects.holding_a_slot()
-            .overlapping(order.starts_on, order.ends_on)
-            .exclude(pk=order.pk)
-            .select_related("event")
-            .order_by("starts_on")
-        )
+    if order.status == Status.DRAFT:
+        raise Http404  # Not sent to anyone yet.
+    waiting = order.status == Status.AWAITING_REVIEW
+    others = (
+        SponsorOrder.objects.holding_a_slot()
+        .filter(product=order.product)
+        .overlapping(order.starts_on, order.ends_on)
+        .exclude(pk=order.pk)
+        .select_related("event")
+        .order_by("starts_on")
+    )
     return render(request, "sponsors/moderate_order.html", _chrome(
         request,
         order=order,
@@ -81,8 +84,12 @@ def detail(request, pk):
             services.full_days(
                 max(order.starts_on, timezone.localdate()), order.ends_on,
                 exclude=order.pk, approved_only=True,
-            ) if order.status == Status.AWAITING_REVIEW else []
+            ) if waiting and not order.is_weekly else []
         ),
+        week_full=waiting and order.is_weekly and services.week_full(
+            order.product, order.starts_on, exclude=order.pk, approved_only=True
+        ),
+        results=results.for_order(order) if order.has_results else None,
         form=DecisionForm(),
         can_decide=request.user.has_perm(services.APPROVE_PERMISSION),
         buyer_relation=services.buyer_relation(order.event, order.buyer),
@@ -123,3 +130,20 @@ def reject(request, pk):
         return redirect("mod_sponsor", pk=pk)
     messages.success(request, "Rejected. The hold is released and the buyer has been told.")
     return redirect("mod_sponsors")
+
+
+@moderator_required
+@require_POST
+def stop(request, pk):
+    order = get_object_or_404(SponsorOrder, pk=pk)
+    form = DecisionForm(request.POST)
+    try:
+        services.stop(order, request.user, form.cleaned_data["note"] if form.is_valid() else "")
+    except services.SponsorError as exc:
+        messages.error(request, str(exc))
+    else:
+        messages.success(
+            request, "Stopped, and the buyer has been told. If they are owed "
+            "anything back, refund it in Stripe.",
+        )
+    return redirect("mod_sponsor", pk=pk)

@@ -3,7 +3,7 @@
     <div class="flex items-start justify-between gap-4">
         <div class="min-w-0">
             <h3 class="truncate text-lg font-semibold">
-                <a href="{% url 'event_detail' event.slug %}" class="hover:underline">{{ event.title }}</a>
+                <a href="{% if event.is_sponsored %}{% url 'sponsor_go' event.sponsor_order_id %}{% else %}{% url 'event_detail' event.slug %}{% endif %}" class="hover:underline">{{ event.title }}</a>
             </h3>
 
             {% if event.summary %}

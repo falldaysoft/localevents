@@ -815,6 +815,45 @@ its secret, which Stripe shows only at creation. Prices go to Stripe inline
 Stripe account. Tests replace `sponsors.payments`; the webhook signature is
 checked for real.
 
+**The email sponsor and the timeline ad are sold by the week, Monday to
+Sunday.** For the email that is deliberately not a sending date: the day is a
+setting, and moving it must not strand a paid booking. `newsletter_sponsor`
+finds the order for the run's own `send_date`, not today, because a batch lost
+on Sunday is finished on Monday in the next sponsor's week. Each product has its
+own switch, off by default, so an upgrade never starts selling something. Slots
+are checked at checkout and again at approval, which also refuses an issue that
+has already gone out. An ad's picture goes through `content.images` but lives in
+`SponsorImage`, not the media library, which serves every image to anyone who
+guesses its number: `/sponsor/image/` shows an unapproved one only to the buyer
+and moderators. `place_ads` puts ads on the front page's first page, never on an
+empty one and never under "Hide commercial". An ad has no event to unpublish, so
+`services.stop` is the only way to take one down.
+
+**A sponsor's numbers may be too low, never too high.** `sponsors/results.py`
+counts full page loads (HTMX refetches are one reader typing), clicks through
+`/sponsor/go/` once per reader per hour, and emails from
+`DigestDelivery.sponsor_orders` on deliveries marked SENT rather than from a
+tally. Known robots, moderators and the buyer are left out; opens are not
+tracked, and `SponsorStat` holds totals with nothing about who looked. `go` only
+forwards to the promoted listing or the approved link, so it is not an open
+redirect. The order page shows live figures, `/sponsor/orders/` totals them, and
+housekeeping mails a summary once the run is over, or tells moderators when a
+paid email was never sent. `measured_from` marks placements already running when
+counting began. Setting up an instance to sell is in `docs/SPONSORS.md`.
+
+**A sponsor sees the real page and an honest estimate before paying.** A weekly
+booking is saved as a `DRAFT` order (the buyer's alone, one per product,
+forgotten after two weeks) and shown in two iframes, wide and phone-width, that
+hold the actual front page or weekly email with the draft in it:
+`web.views.front_page_preview` is the reader's own view and theme, so the
+simulation cannot drift from the product. Only those frame views relax
+`frame-ancestors`, to `'self'`, and nothing they show is counted. Backing out of
+Stripe turns the order back into a draft (`services.reopen`), unless Stripe says
+it was paid. The estimate (`sponsors/traffic.py`) is this site's own front-page
+count, kept daily in `FrontPageDay` whether or not anything is for sale and on
+the same terms as a sponsor's results. It is rounded down, partial days are
+left out, and under a week of history gives no figure at all.
+
 **`/healthz` must not touch the database.** A database that hangs rather than
 refusing would otherwise fail the container healthcheck, and Docker would
 restart a container whose only problem was upstream — and take the worker

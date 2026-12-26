@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+
+{% block title %}Check your {% if is_ad %}ad{% else %}message{% endif %} — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+    <h1 class="text-3xl font-semibold tracking-tight">This is how it will look</h1>
+    <p class="mt-2 text-slate-600">
+        {% if is_ad %}Today's front page with your ad in it. It would run from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}.
+        {% else %}This week's email with your message in it. Yours would go out on {{ issue_date|date:"D j M Y" }}.{% endif %}
+        The listings around it will be that week's. Nothing has been sent or charged yet.
+    </p>
+    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2">{% include "sponsors/_simulation.html" %}</div>
+        <div class="space-y-4">
+            {% include "sponsors/_estimate.html" with per_week=is_ad email_only=order.is_newsletter %}
+            <div class="card space-y-3 text-sm">
+                <p class="text-lg font-semibold">{{ order.amount }} {{ order.currency|upper }}{% if config.automatic_tax %} <span class="text-sm font-normal text-slate-500">plus applicable tax</span>{% endif %}</p>
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-primary w-full">Continue to payment</button>
+                </form>
+                <a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary w-full text-center">Change something</a>
+                <p class="text-slate-500">Your card is held, not charged, until an editor approves it.</p>
+                <p class="break-all text-slate-600">Links to <a href="{{ order.link_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline">{{ order.link_url }}</a></p>
+                <form method="post" action="{% url 'sponsor_draft_discard' order.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="text-slate-500 underline">Discard this</button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endblock %}

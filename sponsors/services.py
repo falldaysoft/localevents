@@ -14,11 +14,12 @@ import stripe
 from django.db import DatabaseError, transaction
 from django.utils import timezone
 
+from core.models import SiteConfig
 from events.models import Event
 from submissions.models import ModerationAction
 
 from . import payments
-from .models import HOLD_WARNING, SponsorConfig, SponsorOrder
+from .models import HOLD_WARNING, SponsorConfig, SponsorImage, SponsorOrder
 
 logger = logging.getLogger("sponsors")
 
@@ -179,13 +180,105 @@ def _same_event_booked(event, first, last, exclude=None, approved_only=False):
     return orders.exists()
 
 
-def promoted_event_ids(now=None):
-    """Events with an approved promotion running today."""
+def promoted_orders(now=None):
+    """{event id: order id} for approved promotions running today.
+
+    The order id travels with the card so its views and clicks are counted
+    against what was bought (see `sponsors.results`).
+    """
     day = timezone.localdate(now)
-    return set(
+    return dict(
         SponsorOrder.objects.running_on(day)
         .filter(product=SponsorOrder.Product.PROMOTE_EVENT, event__isnull=False)
-        .values_list("event_id", flat=True)
+        .values_list("event_id", "pk")
+    )
+
+
+# ---------------------------------------------------------------------------
+# The weekly products
+#
+# The email's sponsor spot and the timeline ad are both sold by the week,
+# Monday to Sunday. For the email that is a week rather than a sending date
+# on purpose: the day it goes out is a setting, and moving it from Thursday
+# to Friday must not leave a paid sponsor booked on a day nothing is sent.
+# ---------------------------------------------------------------------------
+
+Product = SponsorOrder.Product
+
+# A booking has to leave an editor time to look at it before it would run.
+LEAD_DAYS = 2
+# Each carries an uploaded picture, and starting a checkout is free.
+MAX_OPEN_CHECKOUTS = 5
+
+
+def week_of(day):
+    """(Monday, Sunday) of the week holding `day`."""
+    monday = day - timedelta(days=day.weekday())
+    return monday, monday + timedelta(days=6)
+
+
+def issue_date(monday):
+    """The day that week's email is due out, as things are set now."""
+    return monday + timedelta(days=SiteConfig.load().digest_weekday)
+
+
+def _week_orders(product, monday, *, exclude=None, approved_only=False):
+    orders = SponsorOrder.objects.filter(product=product, starts_on=monday)
+    orders = orders.approved_or_approving() if approved_only else orders.holding_a_slot()
+    return orders.exclude(pk=exclude) if exclude is not None else orders
+
+
+def week_full(product, monday, config=None, **kwargs):
+    config = config or SponsorConfig.load()
+    return _week_orders(product, monday, **kwargs).count() >= config.weekly_slots(product)
+
+
+def week_calendar(product, config=None, now=None):
+    """The weeks a buyer can choose from, taken ones included.
+
+    Taken weeks stay on the calendar, marked, because "the 14th is gone" is
+    an answer and a missing row is a puzzle.
+    """
+    config = config or SponsorConfig.load()
+    earliest = timezone.localdate(now) + timedelta(days=LEAD_DAYS)
+    first, _ = week_of(timezone.localdate(now))
+    weeks = []
+    # One extra, because the current week is usually already out of reach.
+    for index in range(config.weeks_ahead + 1):
+        monday = first + timedelta(weeks=index)
+        runs = issue_date(monday) if product == Product.NEWSLETTER else monday
+        if runs < earliest:
+            continue
+        weeks.append({
+            "monday": monday,
+            "sunday": monday + timedelta(days=6),
+            "issue_date": runs if product == Product.NEWSLETTER else None,
+            "full": week_full(product, monday, config),
+        })
+    return weeks[: config.weeks_ahead]
+
+
+def _issue_gone(monday):
+    """Has the email for this week been sent, or its day passed?"""
+    from digest.models import DigestRun
+
+    return (
+        issue_date(monday) < timezone.localdate()
+        or DigestRun.objects.filter(send_date__range=week_of(monday)).exists()
+    )
+
+
+def newsletter_sponsor(day):
+    """The order sponsoring the email that goes out on `day`, or None."""
+    return SponsorOrder.objects.running_on(day).filter(product=Product.NEWSLETTER).first()
+
+
+def timeline_ads(now=None):
+    """This week's ads, in the order they were booked."""
+    return list(
+        SponsorOrder.objects.running_on(timezone.localdate(now))
+        .filter(product=Product.TIMELINE_AD)
+        .order_by("authorized_at", "pk")
     )
 
 
@@ -226,11 +319,126 @@ def start_promotion(event, buyer, starts_on, note="", now=None):
         amount=config.promote_price,
         livemode=not config.test_mode,
     )
+    return _open_checkout(order, config)
+
+
+def _bookable_week(product, monday, config, now=None):
+    if not config.sells(product):
+        raise SponsorError("That isn't on sale at the moment.")
+    week = next((w for w in week_calendar(product, config, now) if w["monday"] == monday), None)
+    if week is None:
+        raise SponsorError("That week can't be booked. Choose one from the calendar.")
+    if week["full"]:
+        raise SponsorError("That week has just been taken. Choose another.")
+    return week
+
+
+def save_draft(product, buyer, monday, creative, *, image=None, note="", order=None, now=None):
+    """Keep a weekly placement so its buyer can see it before paying.
+
+    `creative` is the headline, body, link and picture description; `image` is
+    a `content.images.NormalisedImage`, or None to keep the one already there.
+    `order` is the draft being changed. A new one replaces any earlier draft of
+    the same product, so trying things out never piles up pictures.
+    """
+    config = SponsorConfig.load()
+    week = _bookable_week(product, monday, config, now)
+    if product == Product.TIMELINE_AD and image is None and not (
+        order and SponsorImage.objects.filter(order=order).exists()
+    ):
+        raise SponsorError("A timeline ad needs a picture.")
+    with transaction.atomic():
+        if order is None:
+            _drafts(buyer, product).delete()
+            order = SponsorOrder(product=product, buyer=buyer, status=Status.DRAFT)
+        else:
+            order = _own_draft(order, buyer)
+        order.starts_on, order.ends_on = week["monday"], week["sunday"]
+        order.buyer_note = note
+        order.currency, order.amount = config.currency, config.price_of(product)
+        order.livemode = not config.test_mode
+        for name, value in creative.items():
+            setattr(order, name, value)
+        order.save()
+        if image is not None:
+            SponsorImage.objects.update_or_create(order=order, defaults={
+                "data": image.data, "content_type": "image/webp", "checksum": image.checksum,
+            })
+    return order
+
+
+def _drafts(buyer, product):
+    return SponsorOrder.objects.filter(buyer=buyer, product=product, status=Status.DRAFT)
+
+
+def _own_draft(order, buyer):
+    order = _locked(order.pk)
+    if order.buyer_id != buyer.pk or order.status != Status.DRAFT:
+        raise SponsorError("This has already gone to payment.")
+    return order
+
+
+def checkout_draft(order, buyer):
+    """The buyer has seen it and wants it; returns (order, checkout url)."""
+    config = SponsorConfig.load()
+    # Checked again: the week may have gone while they were looking.
+    _bookable_week(order.product, order.starts_on, config)
+    if order.product == Product.TIMELINE_AD and not SponsorImage.objects.filter(order=order).exists():
+        raise SponsorError("A timeline ad needs a picture.")
+    if SponsorOrder.objects.filter(
+        buyer=buyer, status=Status.CHECKOUT, product__in=[Product.NEWSLETTER, Product.TIMELINE_AD]
+    ).count() >= MAX_OPEN_CHECKOUTS:
+        raise SponsorError(
+            "You have several unfinished payments open. Finish or withdraw one first."
+        )
+    # Claimed first, so pressing the button twice opens one payment page.
+    with transaction.atomic():
+        order = _own_draft(order, buyer)
+        order.status = Status.CHECKOUT
+        order.currency, order.amount = config.currency, config.price_of(order.product)
+        order.livemode = not config.test_mode
+        # Housekeeping gives up on a checkout by its age, and a draft may
+        # have been written days before it.
+        order.created_at = timezone.now()
+        order.save()
+    return _open_checkout(order, config, on_failure=Status.DRAFT)
+
+
+def discard_draft(order, buyer):
+    with transaction.atomic():
+        _own_draft(order, buyer).delete()
+
+
+def reopen(order, buyer):
+    """Turn a payment that was never finished back into a draft.
+
+    Someone who presses Back on Stripe's page to fix a typo should find their
+    words and picture where they left them. The payment page is closed first,
+    and if it turns out they did pay, the order goes on as paid instead.
+    """
+    if order.buyer_id != buyer.pk or not order.is_weekly:
+        raise SponsorError("That can't be changed.")
+    if order.status == Status.CHECKOUT:
+        order = _withdraw_checkout(order)
+    if order.status != Status.ABANDONED:
+        return order
+    with transaction.atomic():
+        order = _locked(order.pk)
+        if order.status == Status.ABANDONED:
+            _drafts(buyer, order.product).delete()
+            order.status = Status.DRAFT
+            order.stripe_checkout_session_id = ""
+            order.decided_at = None
+            order.save()
+    return order
+
+
+def _open_checkout(order, config, on_failure=Status.ABANDONED):
     try:
         session_id, url = payments.create_checkout(order, config)
     except (stripe.StripeError, payments.NotConfigured) as exc:
         logger.exception("checkout for sponsor order %s failed", order.pk)
-        order.status = Status.ABANDONED
+        order.status = on_failure
         order.save(update_fields=["status", "updated_at"])
         raise SponsorError(
             "The payment page could not be opened. Nothing was charged; "
@@ -500,6 +708,22 @@ def _check_can_charge(moderator):
         )
 
 
+def _check_week(o):
+    """Approval's own checks for a weekly placement; the caller holds the lock."""
+    if o.product == Product.NEWSLETTER:
+        if not SiteConfig.load().digest_enabled:
+            raise SponsorError("The weekly email is switched off, so this would not run.")
+        if _issue_gone(o.starts_on):
+            raise SponsorError(
+                "That week's email has already gone out. Reject it to release the hold."
+            )
+    if week_full(o.product, o.starts_on, exclude=o.pk, approved_only=True):
+        raise SponsorError(
+            "That week already has all the sponsors it can take. Reject this "
+            "one to release its hold."
+        )
+
+
 # ---------------------------------------------------------------------------
 # Deciding
 # ---------------------------------------------------------------------------
@@ -520,6 +744,9 @@ def approve(order, moderator, note=""):
         SponsorConfig.objects.select_for_update().filter(pk=1).first()
         if o.ends_on < timezone.localdate():
             raise SponsorError("Its run has already ended. Reject it to release the hold.")
+        if o.is_weekly:
+            _check_week(o)
+            return
         # A deleted event leaves `event` empty (SET_NULL), and a charge for
         # a placement with nothing to place is the one thing never owed.
         if not o.event_id or not promotable(o.event):
@@ -581,6 +808,30 @@ def reject(order, moderator, reason):
         order.refresh_from_db()
         return order
     return _finish_quietly(order)
+
+
+def stop(order, moderator, reason):
+    """Take a running or booked placement down early.
+
+    For an ad this is the only way down: a promotion stops when its event is
+    unpublished, and an ad has no event. No permission beyond moderating,
+    because no money moves: a refund, if one is owed, is made in Stripe.
+    """
+    if not reason.strip():
+        raise SponsorError("Say why, briefly. The buyer gets this with the news.")
+    with transaction.atomic():
+        order = _locked(order.pk)
+        if not order.can_stop:
+            raise SponsorError("Only a running or booked placement can be stopped.")
+        order.status = Status.STOPPED
+        order.decision_note = reason.strip()
+        order.save(update_fields=["status", "decision_note", "updated_at"])
+        ModerationAction.record(
+            moderator, "sponsor_stopped", event=order.event,
+            detail=f"{order}: refund in Stripe if owed. {reason.strip()}",
+        )
+        _mail_buyer(order, "stopped")
+    return order
 
 
 def _intent_status_or_none(order):
@@ -777,7 +1028,7 @@ def housekeeping(now=None):
     Returns a short summary for the housekeeping log.
     """
     now = now or timezone.now()
-    done = {"abandoned": 0, "lapsed": 0, "warned": 0, "settled": 0}
+    done = {"abandoned": 0, "lapsed": 0, "warned": 0, "settled": 0, "reported": 0}
 
     # Stripe Checkout sessions expire after 24 hours.
     for order in SponsorOrder.objects.filter(
@@ -844,7 +1095,54 @@ def housekeeping(now=None):
         _mail_moderators(order, "hold_ending")
         done["warned"] += 1
 
+    done["reported"] = _report_finished(now)
+    SponsorOrder.objects.filter(
+        status=Status.DRAFT, updated_at__lt=now - KEEP_DRAFTS
+    ).delete()
+    # A picture is only worth keeping if the ad ran, or still might.
+    SponsorImage.objects.filter(
+        order__status__in=[
+            Status.ABANDONED, Status.REJECTED, Status.WITHDRAWN, Status.LAPSED,
+        ],
+        order__updated_at__lt=now - KEEP_UNUSED_IMAGES,
+    ).delete()
     return done
+
+
+KEEP_UNUSED_IMAGES = timedelta(days=30)
+KEEP_DRAFTS = timedelta(days=14)
+# Not before this local hour, or every summary would land just after midnight.
+REPORT_HOUR = 9
+
+
+def _report_finished(now):
+    """Send each buyer their results once the run is over.
+
+    A sponsored email that never went out (switched off, or a week with too
+    few events for anyone) is the site's failure and not a result: moderators
+    are told someone paid for it, and the buyer is not sent a page of zeros.
+    """
+    from . import results
+
+    if timezone.localtime(now).hour < REPORT_HOUR:
+        return 0
+    count = 0
+    for pk in SponsorOrder.objects.filter(
+        status=Status.APPROVED, ends_on__lt=timezone.localdate(now),
+        results_sent_at__isnull=True,
+    ).values_list("pk", flat=True):
+        with transaction.atomic():
+            order = _locked(pk)
+            if order.results_sent_at or order.status != Status.APPROVED:
+                continue
+            order.results_sent_at = now
+            order.save(update_fields=["results_sent_at", "updated_at"])
+            if order.product == Product.NEWSLETTER and not results.emails_sent(order):
+                _mail_moderators(order, "undelivered")
+            else:
+                _mail_buyer(order, "finished")
+        count += 1
+    return count
 
 
 # ---------------------------------------------------------------------------

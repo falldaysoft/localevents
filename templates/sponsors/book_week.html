@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}{% if is_ad %}Book a timeline ad{% else %}Sponsor the weekly email{% endif %} — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-xl">
+        <p class="text-sm text-slate-500"><a href="{% url 'sponsor_info' %}" class="underline">How sponsorship works</a></p>
+        <h1 class="mt-1 text-3xl font-semibold tracking-tight">{% if is_ad %}Book a timeline ad{% else %}Sponsor the weekly email{% endif %}</h1>
+        <p class="mt-2 text-slate-600">
+            {% if is_ad %}
+                A picture, a headline and a link, among the listings on the front
+                page from Monday to Sunday, marked <span class="chip bg-sky-50 text-sky-800">Sponsored</span>.
+            {% else %}
+                Your message near the top of one week's email, marked
+                <span class="chip bg-sky-50 text-sky-800">Sponsored</span>. There is only one sponsor in each issue.
+            {% endif %}
+        </p>
+
+        <div class="mt-4">{% if is_ad %}{% include "sponsors/_estimate.html" with per_week=True %}{% else %}{% include "sponsors/_estimate.html" with email_only=True %}{% endif %}</div>
+
+        <form method="post" enctype="multipart/form-data" class="card mt-6 space-y-4">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <fieldset>
+                <legend class="text-sm font-medium">{% if is_ad %}Which week{% else %}Which issue{% endif %}</legend>
+                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    {% for week in weeks %}
+                        {% with value=week.monday|date:"Y-m-d" %}
+                            <label class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm {% if week.full %}text-slate-500{% else %}cursor-pointer hover:border-slate-300{% endif %}">
+                                <input type="radio" name="week" value="{{ value }}" required
+                                       {% if week.full %}disabled{% elif value == chosen %}checked{% endif %}>
+                                <span>
+                                    {% if is_ad %}{{ week.monday|date:"j M" }} – {{ week.sunday|date:"j M" }}{% else %}{{ week.issue_date|date:"D j M Y" }}{% endif %}
+                                    {% if week.full %}<span class="chip ml-1">Taken</span>{% endif %}
+                                </span>
+                            </label>
+                        {% endwith %}
+                    {% endfor %}
+                </div>
+                {% if form.week.errors %}<p class="mt-1 text-sm text-red-700">{{ form.week.errors.0 }}</p>{% endif %}
+            </fieldset>
+
+            {% include "submissions/_field.html" with field=form.headline %}
+            {% include "submissions/_field.html" with field=form.body %}
+            {% include "submissions/_field.html" with field=form.link_url %}
+            {% if is_ad %}
+                {% if has_image %}<div class="text-sm"><p class="font-medium">Your picture</p><img src="{{ order.image_url }}" alt="{{ order.image_alt }}" class="mt-1 max-h-40 rounded-lg"></div>{% endif %}
+                {% include "submissions/_field.html" with field=form.image %}
+                {% include "submissions/_field.html" with field=form.image_alt %}
+            {% endif %}
+            {% include "submissions/_field.html" with field=form.note %}
+
+            <p class="text-lg font-semibold">
+                {{ price }} {{ config.currency|upper }}
+                {% if config.automatic_tax %}<span class="text-sm font-normal text-slate-500">plus applicable tax</span>{% endif %}
+            </p>
+            {% include "sponsors/_agree.html" %}
+            <button type="submit" class="btn-primary w-full">See how it looks</button>
+            <p class="text-center text-xs text-slate-500">You'll see it in place before you pay.</p>
+        </form>
+    </div>
+{% endblock %}

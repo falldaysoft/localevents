@@ -1,0 +1,12 @@
+{% autoescape off %}Your sponsorship on {{ site_name }} has been stopped: {{ order.description }}.
+
+The editor's reason:
+
+{{ order.decision_note }}
+
+If you have a question about this or about a refund, write to {{ contact_email }}.
+
+Your order: {{ order_url }}
+
+— {{ site_name }}
+{% endautoescape %}

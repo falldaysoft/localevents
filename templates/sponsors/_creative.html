@@ -1,0 +1,8 @@
+{# A weekly placement as readers will see it, for the buyer and the moderator. #}
+<div class="card mt-4 text-sm">
+    <p class="text-xs font-semibold uppercase tracking-wide text-sky-800">Sponsored</p>
+    {% if order.product == "timeline_ad" %}<img src="{{ order.image_url }}" alt="{{ order.image_alt }}" class="mt-2 max-h-72 rounded-lg">{% endif %}
+    <p class="mt-2 text-lg font-semibold">{{ order.headline }}</p>
+    <p class="mt-1 text-slate-600">{{ order.body }}</p>
+    <p class="mt-2 break-all"><a href="{{ order.link_url }}" rel="sponsored nofollow noopener noreferrer" target="_blank" class="underline">{{ order.link_url }}</a></p>
+</div>

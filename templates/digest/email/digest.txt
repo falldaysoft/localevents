@@ -7,14 +7,20 @@ Events you starred that are on this weekend.
 * {{ e.title }}
   {% occurrence_when e.next_start e.next_end %}{% if e.venue %} · {{ e.venue.name }}{% endif %}
   {{ base_url }}{% url 'event_detail' e.slug %}
-{% endfor %}{% endif %}{% if featured %}
+{% endfor %}{% endif %}{% if sponsor %}
+
+SPONSORED
+{{ sponsor.headline }}
+  {{ sponsor.body }}
+  {{ base_url }}{% url 'sponsor_go' sponsor.pk %}?via=email
+{% endif %}{% if featured %}
 
 FEATURED
 {% for e in featured %}
 {% if e.pk in marked %}★ {% endif %}{{ e.title }}{% if e.is_sponsored %} [Sponsored]{% endif %}
   {% occurrence_when e.next_start e.next_end %}{% if e.venue %} · {{ e.venue.name }}{% endif %}
 {% if e.summary %}  {{ e.summary }}
-{% endif %}  {{ base_url }}{% url 'event_detail' e.slug %}
+{% endif %}  {{ base_url }}{% if e.is_sponsored %}{% url 'sponsor_go' e.sponsor_order_id %}?via=email{% else %}{% url 'event_detail' e.slug %}{% endif %}
 {% endfor %}{% endif %}{% for day in days %}
 
 {{ day.date|date:"l j F"|upper }}{% if day.rel %} · {{ day.rel|upper }}{% endif %}

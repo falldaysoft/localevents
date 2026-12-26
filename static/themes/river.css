@@ -844,6 +844,72 @@
   height: 100%;
 }
 
+/* ── Timeline ad ───────────────────────────────────────────────────────── */
+
+/* Flat and outlined, where a listing is a raised card with a coloured spine:
+   an ad should never pass for something the editor chose to list. */
+[data-theme="river"] .le-ad {
+  position: relative;
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  margin: 22px 0 6px;
+  border: 1.5px solid var(--rule);
+  border-radius: 26px;
+  overflow: hidden;
+  background: var(--sand-2);
+  color: var(--ink);
+}
+
+[data-theme="river"] .le-ad img {
+  width: 100%;
+  height: 100%;
+  min-height: 150px;
+  max-height: 260px;
+  /* Never trimmed: it is as likely to be a logo or a poster as a photo. */
+  object-fit: contain;
+}
+
+[data-theme="river"] .le-ad__txt {
+  padding: 20px 24px;
+}
+
+[data-theme="river"] .le-ad__label,
+[data-theme="river"] .le-ad__host {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+[data-theme="river"] .le-ad h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.2;
+  margin: 6px 0;
+}
+
+[data-theme="river"] .le-ad h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+[data-theme="river"] .le-ad h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+[data-theme="river"] .le-ad__host {
+  margin-top: 8px;
+}
+
+@media (max-width: 640px) {
+  [data-theme="river"] .le-ad {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ── Map ───────────────────────────────────────────────────────────────── */
 
 /* Below the results, not above them: on a phone a 320px map between the

@@ -147,5 +147,5 @@ class Command(BaseCommand):
         if any(done.values()):
             self.stdout.write(
                 "  sponsorships: {abandoned} abandoned, {lapsed} lapsed, "
-                "{warned} warned, {settled} settled".format(**done)
+                "{warned} warned, {settled} settled, {reported} reported".format(**done)
             )

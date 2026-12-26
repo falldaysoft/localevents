@@ -1,0 +1,8 @@
+<div>
+    <label class="flex items-start gap-2 text-sm">
+        {{ form.agree }}
+        <span>{{ form.agree.label }}</span>
+    </label>
+    <p class="mt-1 text-sm"><a href="{% url 'sponsor_terms' %}" target="_blank" rel="noopener" class="underline">Read the sponsor terms</a></p>
+    {% if form.agree.errors %}<p class="mt-1 text-sm text-red-700">Please tick the box to carry on.</p>{% endif %}
+</div>

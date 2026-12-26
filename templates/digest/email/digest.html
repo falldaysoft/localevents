@@ -37,6 +37,19 @@
 </td></tr>
 {% endif %}
 
+{% if sponsor %}
+<tr><td style="padding:16px 24px 0;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;">
+    <tr><td style="padding:14px 16px;">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#0369a1;">Sponsored</div>
+        <a href="{{ base_url }}{% url 'sponsor_go' sponsor.pk %}?via=email" rel="sponsored" style="font-size:16px;font-weight:600;color:#0f172a;text-decoration:none;">{{ sponsor.headline }}</a>
+        <div style="margin-top:4px;font-size:14px;color:#334155;">{{ sponsor.body }}</div>
+        <div style="margin-top:6px;font-size:14px;"><a href="{{ base_url }}{% url 'sponsor_go' sponsor.pk %}?via=email" rel="sponsored" style="color:#0369a1;">{{ sponsor.link_host }}</a></div>
+    </td></tr>
+    </table>
+</td></tr>
+{% endif %}
+
 {% if featured %}
 <tr><td style="padding:20px 24px 0;">
     <div style="font-size:13px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#64748b;">Featured</div>

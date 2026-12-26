@@ -9,4 +9,5 @@ urlpatterns = [
     path("sponsors/<int:pk>/", mod_views.detail, name="mod_sponsor"),
     path("sponsors/<int:pk>/approve/", mod_views.approve, name="mod_sponsor_approve"),
     path("sponsors/<int:pk>/reject/", mod_views.reject, name="mod_sponsor_reject"),
+    path("sponsors/<int:pk>/stop/", mod_views.stop, name="mod_sponsor_stop"),
 ]

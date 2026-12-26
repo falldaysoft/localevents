@@ -1,5 +1,9 @@
-{% autoescape off %}{{ order.buyer.email }} wants to sponsor “{{ event.title|default:order.description }}”.
-
+{% autoescape off %}{{ order.buyer.email }} has asked for: {{ order.description }}.
+{% if order.is_weekly %}
+{{ order.headline }}
+{{ order.body }}
+{{ order.link_url }}
+{% endif %}
 Run: {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}
 Held on their card: {{ order.total|default:order.amount }} {{ order.currency|upper }}
 {% if order.buyer_note %}

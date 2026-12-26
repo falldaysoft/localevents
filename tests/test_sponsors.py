@@ -31,6 +31,11 @@ from web.listing import _listing
 
 Status = SponsorOrder.Status
 WEBHOOK_SECRET = "whsec_test_secret"
+# Required on the admin form alongside whatever a test is about.
+WEEKLY_FIELDS = {
+    "newsletter_price": "50.00", "ad_price": "40.00", "ad_weekly_slots": 1,
+    "weeks_ahead": 8,
+}
 
 
 # --- fixtures ----------------------------------------------------------------
@@ -203,7 +208,7 @@ def test_a_changed_secret_key_makes_stored_keys_unreadable_not_an_error(config, 
 
 def test_admin_form_keeps_the_key_when_left_blank_and_never_echoes_it(config):
     form = SponsorConfigForm(
-        data={"currency": "CAD", "promote_price": "30.00", "promote_max_days": 14,
+        data={"currency": "CAD", "promote_price": "30.00", "promote_max_days": 14, **WEEKLY_FIELDS,
               "promote_daily_slots": 2, "enabled": "on"},
         instance=config,
     )
@@ -217,7 +222,7 @@ def test_admin_form_keeps_the_key_when_left_blank_and_never_echoes_it(config):
 
 def test_admin_form_refuses_a_publishable_key(config):
     form = SponsorConfigForm(
-        data={"currency": "cad", "promote_price": "25", "promote_max_days": 14,
+        data={"currency": "cad", "promote_price": "25", "promote_max_days": 14, **WEEKLY_FIELDS,
               "promote_daily_slots": 2, "stripe_secret_key": "pk_test_nope"},
         instance=config,
     )
@@ -943,7 +948,7 @@ def test_7_a_new_key_forgets_the_old_webhook(config):
     config.stripe_webhook_endpoint_id = "we_old"
     config.save()
     form = SponsorConfigForm(
-        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14,
+        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14, **WEEKLY_FIELDS,
               "promote_daily_slots": 2, "enabled": "on",
               "stripe_secret_key": "sk_live_newkey9999"},
         instance=config,
@@ -959,7 +964,7 @@ def test_7_a_new_key_forgets_the_old_webhook(config):
 
 def test_7_saving_the_same_key_again_keeps_the_webhook(config):
     form = SponsorConfigForm(
-        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14,
+        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14, **WEEKLY_FIELDS,
               "promote_daily_slots": 2, "enabled": "on",
               "stripe_secret_key": "sk_test_abcd1234"},
         instance=config,
@@ -1173,7 +1178,7 @@ def test_r2_6_a_new_key_removes_the_old_webhook_endpoint(
     config.stripe_webhook_endpoint_id = "we_old"
     config.save()
     form = SponsorConfigForm(
-        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14,
+        data={"currency": "cad", "promote_price": "25.00", "promote_max_days": 14, **WEEKLY_FIELDS,
               "promote_daily_slots": 2, "enabled": "on",
               "stripe_secret_key": "sk_test_rolled5678"},
         instance=config,
@@ -1252,7 +1257,7 @@ def test_r2_8_the_last_day_is_the_latest_end_not_the_latest_start(db):
 
 @pytest.mark.parametrize("field", ["promote_max_days", "promote_daily_slots"])
 def test_r2_9_zero_days_or_slots_is_refused(config, field):
-    data = {"currency": "cad", "promote_price": "25.00", "promote_max_days": 14,
+    data = {"currency": "cad", "promote_price": "25.00", "promote_max_days": 14, **WEEKLY_FIELDS,
             "promote_daily_slots": 2, "enabled": "on"}
     data[field] = 0
     form = SponsorConfigForm(data=data, instance=config)

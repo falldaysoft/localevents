@@ -13,12 +13,15 @@ why the queue shows each order's deadline and housekeeping warns before it.
 
 from datetime import timedelta
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.urls import reverse
 from django.utils import timezone
 
+from core.limits import URL_MAX_LENGTH
 from core.models import SingletonModel
 
 from . import crypto
@@ -91,6 +94,45 @@ class SponsorConfig(SingletonModel):
         "paid placements rare enough to leave room for your own picks.",
     )
 
+    # Each of the two below is its own switch, off until someone turns it on:
+    # a site already selling promotions must not start selling something else
+    # because it was upgraded.
+    newsletter_enabled = models.BooleanField(
+        default=False,
+        verbose_name="sell the weekly email's sponsor spot",
+        help_text="One sponsor per issue. Also needs the weekly email switched on.",
+    )
+    newsletter_price = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal("50.00"),
+        verbose_name="weekly email sponsor: price per issue",
+        help_text="Before tax.",
+    )
+    ad_enabled = models.BooleanField(
+        default=False, verbose_name="sell timeline ads",
+        help_text="A picture, a headline and a link, among the listings on "
+        "the front page for a week.",
+    )
+    ad_price = models.DecimalField(
+        max_digits=8, decimal_places=2, default=Decimal("40.00"),
+        verbose_name="timeline ad: price per week", help_text="Before tax.",
+    )
+    ad_weekly_slots = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1), MaxValueValidator(3)],
+        verbose_name="timeline ad: ads per week",
+        help_text="How many ads may share the front page in one week, up to 3.",
+    )
+    weeks_ahead = models.PositiveSmallIntegerField(
+        default=8, validators=[MinValueValidator(1), MaxValueValidator(26)],
+        verbose_name="weeks on the booking calendar",
+        help_text="How far ahead the weekly email and timeline ads can be booked.",
+    )
+    terms_page = models.ForeignKey(
+        "content.Page", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="+", verbose_name="sponsor terms page",
+        help_text="A published page to use as the terms buyers agree to. Blank "
+        "uses the built-in terms.",
+    )
+
     class Meta:
         verbose_name = "sponsorship settings"
         verbose_name_plural = "sponsorship settings"
@@ -122,6 +164,31 @@ class SponsorConfig(SingletonModel):
     @property
     def on_sale(self):
         return self.enabled and self.stripe_ready
+
+    def sells(self, product):
+        """Is this one product on sale right now?"""
+        if not self.on_sale:
+            return False
+        if product == SponsorOrder.Product.NEWSLETTER:
+            from core.models import SiteConfig
+
+            # Selling a spot in an email nobody is sent would take money for
+            # nothing, so the weekly email's own switch counts too.
+            return self.newsletter_enabled and SiteConfig.load().digest_enabled
+        if product == SponsorOrder.Product.TIMELINE_AD:
+            return self.ad_enabled
+        return True
+
+    def price_of(self, product):
+        return {
+            SponsorOrder.Product.PROMOTE_EVENT: self.promote_price,
+            SponsorOrder.Product.NEWSLETTER: self.newsletter_price,
+            SponsorOrder.Product.TIMELINE_AD: self.ad_price,
+        }[product]
+
+    def weekly_slots(self, product):
+        """How many of a weekly product fit in one week."""
+        return 1 if product == SponsorOrder.Product.NEWSLETTER else self.ad_weekly_slots
 
     @property
     def test_mode(self):
@@ -177,8 +244,15 @@ class SponsorOrder(models.Model):
 
     class Product(models.TextChoices):
         PROMOTE_EVENT = "promote_event", "Promote an event"
+        # Both are sold by the week, Monday to Sunday, and both carry the
+        # buyer's own words rather than a listing's.
+        NEWSLETTER = "newsletter", "Weekly email sponsor"
+        TIMELINE_AD = "timeline_ad", "Timeline ad"
 
     class Status(models.TextChoices):
+        # Being written: the buyer is looking at how it would appear, and
+        # nobody else can see it. No money and no slot is involved yet.
+        DRAFT = "draft", "Draft"
         # Sent to Stripe Checkout and not back yet.
         CHECKOUT = "checkout", "At checkout"
         # Card held; a moderator decides.
@@ -226,6 +300,13 @@ class SponsorOrder(models.Model):
         blank=True, help_text="Anything the buyer wanted the editor to know."
     )
 
+    # What a weekly placement says. Blank on a promotion, which shows the
+    # listing itself. The picture is a row of its own (SponsorImage).
+    headline = models.CharField(max_length=80, blank=True)
+    body = models.CharField(max_length=240, blank=True)
+    link_url = models.URLField(max_length=URL_MAX_LENGTH, blank=True)
+    image_alt = models.CharField(max_length=200, blank=True)
+
     currency = models.CharField(max_length=3)
     amount = models.DecimalField(
         max_digits=8, decimal_places=2, help_text="Before tax."
@@ -257,6 +338,13 @@ class SponsorOrder(models.Model):
     decision_note = models.TextField(
         blank=True, help_text="Sent to the buyer with the decision."
     )
+
+    # The first day this order's results were counted from, when that is not
+    # its first day: it was already running when counting was introduced.
+    measured_from = models.DateField(null=True, blank=True)
+    # When its end was dealt with: the buyer's summary, or the moderators'
+    # warning that a paid email never went out.
+    results_sent_at = models.DateTimeField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -297,9 +385,43 @@ class SponsorOrder(models.Model):
         )
 
     @property
+    def is_weekly(self):
+        return self.product in (self.Product.NEWSLETTER, self.Product.TIMELINE_AD)
+
+    @property
+    def is_newsletter(self):
+        return self.product == self.Product.NEWSLETTER
+
+    @property
+    def has_started(self):
+        return self.starts_on <= timezone.localdate()
+
+    @property
+    def has_results(self):
+        """Did this ever run? Only then is there anything to report."""
+        return self.has_started and self.status in (
+            self.Status.APPROVED, self.Status.STOPPED, self.Status.REFUNDED,
+        )
+
+    @property
+    def can_stop(self):
+        return self.status == self.Status.APPROVED and self.ends_on >= timezone.localdate()
+
+    @property
+    def link_host(self):
+        """The bare domain, so a reader sees where a link goes before pressing."""
+        return (urlsplit(self.link_url).hostname or "").removeprefix("www.")
+
+    @property
+    def image_url(self):
+        return reverse("sponsor_image", args=[self.pk])
+
+    @property
     def description(self):
         if self.event_id:
             return f"Sponsored listing: {self.event.title}"
+        if self.headline:
+            return f"{self.get_product_display()}: {self.headline}"
         return self.get_product_display()
 
     def mark_authorized(self, now=None):
@@ -307,3 +429,71 @@ class SponsorOrder(models.Model):
         self.status = self.Status.AWAITING_REVIEW
         self.authorized_at = now
         self.hold_expires_at = now + timedelta(days=HOLD_DAYS)
+
+
+class SponsorImage(models.Model):
+    """A timeline ad's picture, normalised by `content.images` like any upload.
+
+    Not a row in the media library: that serves every image to anyone who
+    guesses its number, and this one was uploaded by a stranger and nobody has
+    approved it yet. `views.ad_image` decides who may see it. Its own table
+    rather than a column on the order, so that no list of orders can load
+    the bytes by accident.
+    """
+
+    order = models.OneToOneField(
+        SponsorOrder, on_delete=models.CASCADE, related_name="image"
+    )
+    data = models.BinaryField(editable=False)
+    content_type = models.CharField(max_length=40, editable=False)
+    checksum = models.CharField(max_length=64, editable=False)
+
+    def __str__(self):
+        return f"Picture for order {self.order_id}"
+
+
+class SponsorStat(models.Model):
+    """One placement's views and clicks in one place on one local day.
+
+    Totals only. Who looked is never stored, so there is nothing here to leak
+    and nothing to ask a reader's consent for. Emails sent are not counted
+    here: `DigestDelivery.sponsor_orders` already says exactly which emails
+    carried the placement.
+    """
+
+    class Surface(models.TextChoices):
+        SITE = "site", "On the site"
+        EMAIL = "email", "In the weekly email"
+
+    order = models.ForeignKey(
+        SponsorOrder, on_delete=models.CASCADE, related_name="stats"
+    )
+    day = models.DateField()
+    surface = models.CharField(max_length=10, choices=Surface.choices)
+    views = models.PositiveIntegerField(default=0)
+    clicks = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["day", "surface"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "day", "surface"], name="one_stat_per_order_day_surface"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.order_id} {self.day} {self.surface}"
+
+
+class FrontPageDay(models.Model):
+    """How many readers opened the front page on one day; see `traffic`."""
+
+    day = models.DateField(unique=True)
+    plain_views = models.PositiveIntegerField(default=0)
+    ad_views = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["-day"]
+
+    def __str__(self):
+        return f"{self.day}: {self.plain_views}"

@@ -62,14 +62,20 @@ def filter_for(subscriber):
     return default_filter()
 
 
-def base_listing(filters, now):
+def base_listing(filters, now, send_date=None):
     """The seven days for `filters`, capped for an email.
 
     Quiet listings are folded under their day as on the front page — the
     site's own horizon is longer than a week, so every Quiet listing in the
     window is included, as a line rather than a card. Cut days are counted in
     `more_count` so the email can say what it left out.
+
+    `send_date` is the run's own day, which picks the week's sponsor. It is
+    not always today: a batch lost on Sunday is finished on Monday, in what
+    is by then the next sponsor's week.
     """
+    from sponsors.services import newsletter_sponsor
+
     listing = _listing(
         filters,
         now,
@@ -95,7 +101,16 @@ def base_listing(filters, now):
         "programs": programs[:MAX_PROGRAMS],
         "more_programs": max(len(programs) - MAX_PROGRAMS, 0),
         "more_count": more,
+        "sponsor": newsletter_sponsor(send_date or timezone.localdate(now)),
     }
+
+
+def sponsor_order_ids(base):
+    """Every paid placement in an email built from `base`."""
+    ids = [e.sponsor_order_id for e in base["featured"] if getattr(e, "is_sponsored", False)]
+    if base["sponsor"]:
+        ids.append(base["sponsor"].pk)
+    return ids
 
 
 def marked_ids(subscriber):

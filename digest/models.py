@@ -210,6 +210,12 @@ class DigestDelivery(models.Model):
     event_count = models.PositiveSmallIntegerField(default=0)
     favorites_count = models.PositiveSmallIntegerField(default=0)
     sent_at = models.DateTimeField(null=True, blank=True)
+    # The paid placements this copy carried. "Sent to 412 readers" is a claim
+    # made to someone who paid, so it is counted from the emails themselves
+    # and not from a tally kept alongside.
+    sponsor_orders = models.ManyToManyField(
+        "sponsors.SponsorOrder", blank=True, related_name="digest_deliveries"
+    )
 
     class Meta:
         ordering = ["email"]

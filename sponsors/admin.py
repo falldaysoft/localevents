@@ -114,6 +114,13 @@ class SponsorConfigAdmin(SingletonAdmin):
         ("Promote an event", {
             "fields": ("promote_price", "promote_max_days", "promote_daily_slots"),
         }),
+        ("Weekly email sponsor", {
+            "fields": ("newsletter_enabled", "newsletter_price"),
+        }),
+        ("Timeline ad", {
+            "fields": ("ad_enabled", "ad_price", "ad_weekly_slots"),
+        }),
+        ("Booking and terms", {"fields": ("weeks_ahead", "terms_page")}),
     )
 
     @admin.display(description="Status")

@@ -1,14 +1,19 @@
 {% extends "base.html" %}
+{% load humanize %}
 
 {% block title %}Sponsor — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
     <div class="mx-auto max-w-xl">
-        <h1 class="text-3xl font-semibold tracking-tight">Sponsor a listing</h1>
+        <h1 class="text-3xl font-semibold tracking-tight">Sponsor {{ SITE_NAME }}</h1>
         <p class="mt-2 text-slate-600">
-            Put your event in front of more people. Every listing on
+            Put your event or your business in front of local readers. Every listing on
             {{ SITE_NAME }} is checked by an editor, and sponsorships are too.
         </p>
+
+        {% if front_page_week is not None %}
+            <p class="mt-2 text-slate-600">The front page is opened about <strong>{{ front_page_week|intcomma }}</strong> times a week.</p>
+        {% endif %}
 
         <div class="card mt-6 space-y-2">
             <h2 class="text-lg font-semibold">Promote an event</h2>
@@ -27,13 +32,42 @@
             </p>
         </div>
 
+        {% if sells_newsletter %}
+            <div class="card mt-4 space-y-2">
+                <h2 class="text-lg font-semibold">Sponsor the weekly email</h2>
+                <p class="text-sm text-slate-600">
+                    A headline, a sentence or two and a link, near the top of one week's
+                    email. One sponsor per issue, so you never share it.
+                    {% if newsletter_estimate.emails is not None %}It goes to about {{ newsletter_estimate.emails|intcomma }} reader{{ newsletter_estimate.emails|pluralize }}.{% endif %}
+                </p>
+                <p class="text-sm font-medium">{{ config.newsletter_price }} {{ config.currency|upper }} per issue{% if config.automatic_tax %} plus applicable tax{% endif %}</p>
+                <p><a href="{% url 'sponsor_newsletter' %}" class="btn-secondary">Choose an issue</a></p>
+            </div>
+        {% endif %}
+        {% if sells_ads %}
+            <div class="card mt-4 space-y-2">
+                <h2 class="text-lg font-semibold">Timeline ad</h2>
+                <p class="text-sm text-slate-600">
+                    A picture, a headline and a link, among the listings on the front page
+                    for a week. No more than {{ config.ad_weekly_slots }} at a time.
+                    {% if ad_estimate.views is not None %}Shown about {{ ad_estimate.views|intcomma }} times in a week.{% endif %}
+                </p>
+                <p class="text-sm font-medium">{{ config.ad_price }} {{ config.currency|upper }} per week{% if config.automatic_tax %} plus applicable tax{% endif %}</p>
+                <p><a href="{% url 'sponsor_ad' %}" class="btn-secondary">Choose a week</a></p>
+            </div>
+        {% endif %}
+
         <div class="card mt-4 space-y-2 text-sm text-slate-600">
             <h2 class="text-base font-semibold text-slate-900">How it works</h2>
+            <p>You see exactly how it will look, with an estimate of how many people it will reach, before you pay.</p>
             <p>You pay by card through Stripe. Your card is authorised, not charged.</p>
             <p>An editor reviews the request, usually within a couple of days.
                If it's approved, the card is charged and the promotion runs.
                If not, the hold is released and nothing is taken.</p>
             <p>You can withdraw a request at any time before it's decided.</p>
+            <p>Once it runs, <a href="{% url 'sponsor_orders' %}" class="underline">Your sponsorships</a> shows
+               how often it has been seen and clicked, at any time, and you get a summary by email at the end.</p>
+            <p><a href="{% url 'sponsor_terms' %}" class="underline">Sponsor terms</a></p>
         </div>
     </div>
 {% endblock %}

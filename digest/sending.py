@@ -200,13 +200,13 @@ def send_batch(run_id, delivery_ids):
     connection.open()
     try:
         for pk in delivery_ids:
-            _send_one(pk, now, min_events, bases, connection)
+            _send_one(pk, run.send_date, now, min_events, bases, connection)
     finally:
         connection.close()
     _finish_if_done(run)
 
 
-def _send_one(pk, now, min_events, bases, connection):
+def _send_one(pk, send_date, now, min_events, bases, connection):
     Status = DigestDelivery.Status
     with transaction.atomic():
         # `of=("self",)`: `subscriber` is nullable, so the join is an outer
@@ -231,7 +231,7 @@ def _send_one(pk, now, min_events, bases, connection):
             filters = content.filter_for(subscriber)
             key = repr(filters)
             if key not in bases:
-                bases[key] = content.base_listing(filters, now)
+                bases[key] = content.base_listing(filters, now, send_date)
             link = unsubscribe_url(subscriber, delivery)
             digest = content.render_for(
                 subscriber, now=now, base=bases[key], unsubscribe_url=link
@@ -245,6 +245,9 @@ def _send_one(pk, now, min_events, bases, connection):
                     f"Only {digest.event_count} event(s); the minimum is {min_events}."
                 )
             else:
+                # Before the send: a failure here must stop the email, not
+                # follow it. Only deliveries marked SENT are counted.
+                delivery.sponsor_orders.set(content.sponsor_order_ids(bases[key]))
                 connection.send_messages([build_message(subscriber, digest, link)])
                 delivery.status = Status.SENT
                 delivery.sent_at = timezone.now()

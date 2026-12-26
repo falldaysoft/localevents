@@ -106,7 +106,7 @@ def _pinned_featured(featured, now):
     return pinned
 
 
-def _sponsored(filters, now):
+def _sponsored(filters, now, preview_event=None):
     """Events with a paid promotion running today, as this page would show them.
 
     Read through the same filter as everything else, so a promoted concert
@@ -115,17 +115,41 @@ def _sponsored(filters, now):
     their question. Any tier qualifies: the editor has already decided the
     listing belongs on the site, and the promotion is what moves it up.
     """
-    from sponsors.services import promoted_event_ids
+    from sponsors.services import promoted_orders
 
-    ids = promoted_event_ids(now)
-    if not ids:
+    orders = promoted_orders(now)
+    if preview_event is not None:
+        orders.setdefault(preview_event, 0)
+    if not orders:
         return []
     events = list(
-        filters.apply(Event.objects.published().filter(pk__in=ids), now).order_by("next_start")
+        filters.apply(Event.objects.published().filter(pk__in=orders), now).order_by("next_start")
     )
     for event in events:
         event.is_sponsored = True
+        event.sponsor_order_id = orders[event.pk]
     return events
+
+
+def place_ads(listing, ads):
+    """Set each timeline ad among the listings of a front page.
+
+    Each theme walks its own shape (river goes by day, classic by card), so
+    the place is marked on both: after the second day and every second one
+    after, or after the fourth card and every fifth. A short page puts them
+    last. A page with nothing on it gets none, since an ad alone under "nothing
+    matches" is all a reader would see. Returns the ads that were placed,
+    which are the ones to count as shown.
+    """
+    days, events = listing["days"], listing["events"]
+    if not days or not events:
+        return []
+    for index, ad in enumerate(ads):
+        day = days[min(1 + 2 * index, len(days) - 1)]
+        day.setdefault("ads", []).append(ad)
+        event = events[min(3 + 5 * index, len(events) - 1)]
+        event.ads_after = [*getattr(event, "ads_after", []), ad]
+    return list(ads)
 
 
 def _first_page_floor(today):
@@ -142,7 +166,7 @@ def _first_page_floor(today):
     return sunday + timedelta(days=1)
 
 
-def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True):
+def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True, preview_event=None):
     """The listing half of a browse page, for any set of filters.
 
     Shared by the front page and the venue and category pages, so a landing
@@ -166,6 +190,9 @@ def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True):
     are not in the date run, so they appear on the first page only. "My events" passes `paged=False`, because
     it decides what has passed by what this returns.
 
+    `preview_event` is shown as if it were promoted, for someone deciding
+    whether to buy that.
+
     Finding the boundary costs a second pass: a budget-sized slice of each
     run to find the day it runs out on, then each run again cut at that day.
     """
@@ -177,7 +204,7 @@ def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True):
         until = now + timedelta(days=quiet_horizon_days)
     # Paid promotions sit with the featured listings, after the editor's own
     # picks and labelled as sponsored, and leave the date run like them.
-    sponsored = _sponsored(filters, now)
+    sponsored = _sponsored(filters, now, preview_event)
     sponsored_ids = [e.pk for e in sponsored]
     quiet_all = filters.quiet(now, until=until).exclude(pk__in=sponsored_ids)
     featured = _pinned_featured(

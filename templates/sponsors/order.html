@@ -4,7 +4,7 @@
 
 {% block content %}
     <div class="mx-auto max-w-xl">
-        <p class="text-sm text-slate-500"><a href="{% url 'sponsor_orders' %}" class="underline">Your sponsorships</a></p>
+        <p class="text-sm text-slate-500"><a href="{% url 'sponsor_orders' %}" class="underline">Your sponsorships and results</a></p>
         <div class="mt-1 flex flex-wrap items-baseline justify-between gap-3">
             <h1 class="text-2xl font-semibold tracking-tight">{{ order.description }}</h1>
             {% include "sponsors/_status.html" %}
@@ -12,7 +12,7 @@
 
         <div class="card mt-6 space-y-2 text-sm">
             {% if order.status == "checkout" %}
-                <p>Payment hasn't been completed. If you closed the payment page, you can start again from the event.</p>
+                <p>Payment hasn't been completed. If you closed the payment page, {% if order.is_weekly %}nothing you wrote is lost.{% else %}you can start again from the event.{% endif %}</p>
             {% elif order.status == "awaiting_review" %}
                 <p>Thanks — your card is authorised for {{ order.total|default:order.amount }} {{ order.currency|upper }} but <strong>not charged</strong>. An editor will review it soon. You'll be charged only if it's approved.</p>
             {% elif order.status == "processing" %}
@@ -25,6 +25,8 @@
                 <p>You withdrew this request. Nothing was charged.</p>
             {% elif order.status == "lapsed" %}
                 <p>This request wasn't reviewed before the hold on your card ran out. Nothing was charged.</p>
+            {% elif order.status == "stopped" %}
+                <p>This sponsorship was stopped early. If you have a question about it or about a refund, write to <a href="mailto:{{ CONTACT_EMAIL }}" class="underline">{{ CONTACT_EMAIL }}</a>.</p>
             {% elif order.status == "refunded" %}
                 <p>This sponsorship was refunded.</p>
             {% else %}
@@ -35,6 +37,12 @@
             {% endif %}
         </div>
 
+        {% if results %}{% include "sponsors/_results.html" %}
+        {% elif order.status == "approved" %}
+            <p class="mt-4 text-sm text-slate-600">Results will appear here from {{ order.starts_on|date:"D j M" }}.</p>
+        {% endif %}
+        {% if order.is_weekly %}{% include "sponsors/_creative.html" %}{% endif %}
+
         <dl class="card mt-4 grid grid-cols-3 gap-y-2 text-sm">
             {% if order.event %}
                 <dt class="text-slate-500">Event</dt>
@@ -42,6 +50,10 @@
             {% endif %}
             <dt class="text-slate-500">Runs</dt>
             <dd class="col-span-2">{{ order.starts_on|date:"D j M" }} – {{ order.ends_on|date:"D j M Y" }}</dd>
+            {% if issue_date and order.status != "stopped" %}
+                <dt class="text-slate-500">Issue</dt>
+                <dd class="col-span-2">{{ issue_date|date:"D j M Y" }}</dd>
+            {% endif %}
             <dt class="text-slate-500">Price</dt>
             <dd class="col-span-2">{{ order.amount }} {{ order.currency|upper }}{% if order.tax_amount %} + {{ order.tax_amount }} tax{% endif %}</dd>
             {% if order.buyer_note %}
@@ -50,6 +62,12 @@
             {% endif %}
         </dl>
 
+        {% if order.is_weekly and order.buyer_id == user.pk %}{% if order.status == "checkout" or order.status == "abandoned" %}
+            <form method="post" action="{% url 'sponsor_order_reopen' order.pk %}" class="mt-4">
+                {% csrf_token %}
+                <button type="submit" class="btn-primary">Go back to it</button>
+            </form>
+        {% endif %}{% endif %}
         {% if order.status == "awaiting_review" or order.status == "checkout" %}
             {% if order.buyer_id == user.pk %}
                 <details class="mt-8 text-sm text-slate-600">

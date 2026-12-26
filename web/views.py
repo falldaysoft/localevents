@@ -15,9 +15,12 @@ from core.themes import template_name, theme_for
 from events import interest
 from events.models import Category, Event, Occurrence, Venue, occurrence_overlaps
 from events.services import toggle_interest
+from sponsors.results import record_page
+from sponsors.services import timeline_ads
+from sponsors.traffic import record_front_page
 
 from .filters import WHEN_CHOICES, EventFilter, active_venues
-from .listing import _listing
+from .listing import _listing, place_ads
 
 
 def _page_start(request):
@@ -38,7 +41,7 @@ def _viewer(request):
     return {"interested_ids": interest.interested_event_ids(request)}
 
 
-def _browse_context(request):
+def _browse_context(request, preview_event=None):
     filters = EventFilter.from_request(request)
     site_config = SiteConfig.load()
     # The horizon is the front page's rule. Any narrowing — a date range, a
@@ -51,6 +54,7 @@ def _browse_context(request):
             timezone.now(),
             quiet_horizon_days=horizon,
             start=_page_start(request),
+            preview_event=preview_event,
         ),
         **_viewer(request),
         # A "Later" link keeps the reader's filters; changing a filter drops
@@ -71,19 +75,49 @@ def index(request):
     filter bar keep their state and the URL stays shareable.
     """
     context = _browse_context(request)
+    ads = []
+    # The first page only, like the pinned listings; and "hide commercial" is a
+    # reader asking not to be sold to, which an ad has to honour before anyone.
+    first_page = context["page_from"] is None
+    takes_ads = first_page and not context["filters"].hide_commercial
+    if takes_ads:
+        ads = place_ads(context, timeline_ads())
+    record_page(request, context, ads)
+    record_front_page(
+        request,
+        unfiltered=first_page and not context["filters"].is_active,
+        ad_room=bool(takes_ads and context["days"] and context["events"]),
+    )
     template = template_name(theme_for(request), "web/index.html")
 
     if request.headers.get("HX-Request"):
         return render(request, f"{template}#results", context)
 
-    context["map_config"] = {
+    context["map_config"] = _front_map_config()
+    return render(request, template, context)
+
+
+def front_page_preview(request, *, ad=None, event_id=None):
+    """The front page as it would be with this ad, or this event promoted.
+
+    The same view, theme and listings a reader gets, so what a sponsor is
+    shown cannot drift from what they are sold. Nothing is counted.
+    """
+    context = _browse_context(request, preview_event=event_id)
+    if ad is not None:
+        place_ads(context, [ad])
+    context["map_config"] = _front_map_config()
+    return render(request, template_name(theme_for(request), "web/index.html"), context)
+
+
+def _front_map_config():
+    return {
         "center": [settings.MAP_CENTER_LAT, settings.MAP_CENTER_LNG],
         "zoom": settings.MAP_ZOOM,
         "tileUrl": settings.TILE_URL,
         "attribution": settings.TILE_ATTRIBUTION,
         "geojsonUrl": "/events.geojson",
     }
-    return render(request, template, context)
 
 
 def event_detail(request, slug):
@@ -414,6 +448,7 @@ def venue_detail(request, slug):
             **_viewer(request),
         }
     )
+    record_page(request, context)
     return render(
         request, template_name(theme_for(request), "web/landing.html"), context
     )
@@ -482,6 +517,7 @@ def category_detail(request, slug):
             **_viewer(request),
         }
     )
+    record_page(request, context)
     return render(
         request, template_name(theme_for(request), "web/landing.html"), context
     )
@@ -504,6 +540,8 @@ def robots_txt(request):
         "Disallow: /profile/",
         "Disallow: /submit/",
         "Disallow: /api/",
+        "Disallow: /sponsor/go/",
+        "Disallow: /sponsor/orders/",
         "Disallow: /events.geojson",
         "Disallow: /?",
         "",

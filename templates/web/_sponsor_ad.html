@@ -1,0 +1,14 @@
+{# A paid ad among the listings. Labelled before anything else is read. #}
+<li class="card">
+    <article class="flex flex-col gap-4 sm:flex-row">
+        <img src="{{ ad.image_url }}" alt="{{ ad.image_alt }}" loading="lazy" class="max-h-60 w-full rounded-lg object-contain sm:w-52">
+        <div class="min-w-0">
+            <span class="chip bg-sky-50 text-sky-800">Sponsored</span>
+            <h3 class="mt-2 text-lg font-semibold">
+                <a href="{% url 'sponsor_go' ad.pk %}" rel="sponsored nofollow noopener" class="hover:underline">{{ ad.headline }}</a>
+            </h3>
+            <p class="mt-1 text-sm text-slate-600">{{ ad.body }}</p>
+            <p class="mt-2 text-sm text-slate-500">{{ ad.link_host }}</p>
+        </div>
+    </article>
+</li>

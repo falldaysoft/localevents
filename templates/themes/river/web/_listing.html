@@ -17,7 +17,7 @@
             {% else %}
                 <span class="le-feature__kicker">&#9733; Featured</span>
             {% endif %}
-            <h3><a href="{% url 'event_detail' event.slug %}">{{ event.title }}</a></h3>
+            <h3><a href="{% if event.is_sponsored %}{% url 'sponsor_go' event.sponsor_order_id %}{% else %}{% url 'event_detail' event.slug %}{% endif %}">{{ event.title }}</a></h3>
             <p class="le-when">
                 {% if event.next_start %}
                     <time datetime="{{ event.next_start|date:'c' }}">{% occurrence_when event.next_start event.next_end %}</time>
@@ -85,6 +85,7 @@
             </ul>
         </details>
     {% endif %}
+    {% for ad in day.ads %}{% include "themes/river/web/_sponsor_ad.html" %}{% endfor %}
 {% endfor %}
 
 {% theme_include "web/_pager.html" where="bottom" %}

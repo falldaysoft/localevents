@@ -23,6 +23,8 @@ BUYER_SUBJECTS = {
     "approved": "Your sponsorship is approved — {site}",
     "rejected": "About your sponsorship request — {site}",
     "lapsed": "Your sponsorship request has lapsed — {site}",
+    "finished": "How your sponsorship did — {site}",
+    "stopped": "Your sponsorship has been stopped — {site}",
 }
 
 MODERATOR_SUBJECTS = {
@@ -30,6 +32,7 @@ MODERATOR_SUBJECTS = {
     "hold_ending": "[{site}] Decide soon: the card hold on {order} is ending",
     "withdrawn": "[{site}] Withdrawn by the buyer: {order}",
     "charged_after_release": "[{site}] Charged after it was closed: {order}",
+    "undelivered": "[{site}] Paid for but never sent: {order}",
     "stopped": "[{site}] Stopped early, event taken down: {order}",
 }
 
@@ -39,7 +42,15 @@ def _url(path):
 
 
 def _context(order):
+    from . import results, services
+
     return {
+        "results": results.for_order(order) if order.has_results else None,
+        "issue_date": (
+            services.issue_date(order.starts_on)
+            if order.product == SponsorOrder.Product.NEWSLETTER else None
+        ),
+        "orders_url": _url(reverse("sponsor_orders")),
         "order": order,
         "event": order.event,
         "site_name": settings.SITE_NAME,

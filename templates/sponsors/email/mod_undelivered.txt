@@ -1,0 +1,6 @@
+{% autoescape off %}{{ order.buyer.email }} paid {{ order.total|default:order.amount }} {{ order.currency|upper }} to sponsor the weekly email for {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }}, and no email carrying it was sent that week.
+
+Nothing has been refunded and the buyer has not been told. Refund it in the Stripe dashboard, or agree another week with them.
+
+{{ review_url }}
+{% endautoescape %}

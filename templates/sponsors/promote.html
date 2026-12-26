@@ -27,12 +27,18 @@
 
                 {% include "submissions/_field.html" with field=form.starts_on %}
 
+                <div id="run" class="space-y-4">
                 {% if window %}
                     <p class="text-sm text-slate-600">
                         Runs <strong>{{ window.0|date:"D j M" }}</strong> to <strong>{{ window.1|date:"D j M Y" }}</strong>
                         — the event's last date is {{ last_day|date:"D j M" }}.
                     </p>
+                {% else %}
+                    <p class="text-sm text-slate-600">Choose a day from today to {{ last_day|date:"D j M Y" }}.</p>
                 {% endif %}
+
+                {% if estimate %}{% include "sponsors/_estimate.html" %}{% endif %}
+                </div>
 
                 {% include "submissions/_field.html" with field=form.note %}
 
@@ -41,15 +47,18 @@
                     {% if config.automatic_tax %}<span class="text-sm font-normal text-slate-500">plus applicable tax</span>{% endif %}
                 </p>
 
-                <label class="flex items-start gap-2 text-sm">
-                    {{ form.agree }}
-                    <span>{{ form.agree.label }}</span>
-                </label>
-                {% if form.agree.errors %}<p class="text-sm text-red-700">Please tick the box to carry on.</p>{% endif %}
+                {% include "sponsors/_agree.html" %}
 
                 <button type="submit" class="btn-primary w-full">Continue to payment</button>
                 <p class="text-center text-xs text-slate-500">You'll pay on Stripe's secure page, then come back here.</p>
             </form>
         {% endif %}
     </div>
+    {% if last_day and not not_yours %}
+        <section class="mt-10">
+            <h2 class="text-xl font-semibold tracking-tight">How it will look</h2>
+            <p class="mb-4 mt-1 text-sm text-slate-600">Today's front page with your event promoted.</p>
+            {% include "sponsors/_simulation.html" %}
+        </section>
+    {% endif %}
 {% endblock %}

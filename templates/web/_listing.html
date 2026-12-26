@@ -6,6 +6,7 @@
     <ul class="space-y-3">
         {% for event in events %}
             {% include "web/_event_card.html" with event=event %}
+            {% for ad in event.ads_after %}{% include "web/_sponsor_ad.html" %}{% endfor %}
         {% endfor %}
         {% if quiet and not quiet_folded %}
             {# A reader asked a narrower question, so quiet listings are ordinary cards. #}
