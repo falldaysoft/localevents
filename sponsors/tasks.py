@@ -43,8 +43,10 @@ def _url(path):
 
 def _context(order):
     from . import results, services
+    from .models import SponsorConfig
 
     return {
+        "sponsor_url": _url(reverse("sponsor_info")) if SponsorConfig.load().on_sale else "",
         "results": results.for_order(order) if order.has_results else None,
         "issue_date": (
             services.issue_date(order.starts_on)

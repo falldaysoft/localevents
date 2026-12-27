@@ -2,9 +2,9 @@
 
 {{ order.decision_note }}
 
-Nothing was charged: the hold on your card has been released. Depending on your bank it can take a few days to disappear from your statement.
+{% if not order.is_free %}Nothing was charged: the hold on your card has been released. Depending on your bank it can take a few days to disappear from your statement.
 
-Your order: {{ order_url }}
+{% endif %}Your order: {{ order_url }}
 
 Questions? Reply to this message or write to {{ contact_email }}.
 

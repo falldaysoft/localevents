@@ -10,7 +10,7 @@ design is in `CLAUDE.md`.
 |---|---|---|
 | Promote an event | A published listing moved to the top of the listings and into the weekly email's featured section | promotions per day |
 | Weekly email sponsor | A headline, a sentence or two and a link near the top of one week's email | one per issue |
-| Timeline ad | A picture, a headline and a link among the front page's listings, Monday to Sunday | ads per week |
+| Front page ad | A picture, a headline and a link among the front page's listings, Monday to Sunday | ads per week |
 
 All three are marked "Sponsored", and a moderator approves every one. The card
 is only *held* at checkout. Approving charges it; rejecting releases it.
@@ -32,7 +32,7 @@ the internet at `SITE_BASE_URL` for Stripe's notifications to arrive.
 5. Press **Set up the webhook**. This creates the endpoint in Stripe and stores
    its signing secret. Nothing is on sale until this is done.
 6. Set the currency and prices. Tick **sponsorships on sale**, then the weekly
-   email spot and timeline ads if you want them; each is off until ticked. The
+   email spot and front page ads if you want them; each is off until ticked. The
    email spot also needs the weekly email itself switched on.
 
 ### Sales tax
@@ -60,10 +60,34 @@ different key forgets the old webhook on purpose, so nothing is on sale in
 between.
 
 A restricted key (`rk_…`) works too. It needs write access to Checkout
-Sessions, PaymentIntents and Webhook Endpoints.
+Sessions, PaymentIntents and Webhook Endpoints. Add read access to Accounts
+(`connected_account_read`) for the **Test the Stripe key** button.
 
 The key is stored encrypted with a key derived from `SECRET_KEY`. If
 `SECRET_KEY` changes, paste the Stripe key again and set up the webhook again.
+
+## Giving ads away
+
+Stripe has to be set up before anything is on sale, but a free order never uses
+it: no card is asked for, and it goes straight to the review queue.
+
+- **Free for everyone:** set a price to 0 in Sponsorship settings. Each person
+  can have one of each at a time.
+- **Promo codes:** in the admin, **Promo codes → Add**. Saving gives you a link
+  to send, with the code already in it. 100% off is free. *Uses in all* and *uses
+  per person* cover the usual cases:
+
+| For | Uses in all | Uses per person |
+|---|---|---|
+| One shop's free week | 1 | 1 |
+| Starter credits: three free ads for one person | 3 | 3 |
+| A giveaway for the first 20 people | 20 | 1 |
+
+A request that is turned down or withdrawn gives its use back.
+
+A week with no ad booked shows one line, "Your business here", among the
+listings, and an email with no sponsor has a similar line at its foot. Untick
+**invite advertisers into empty spots** to turn both off.
 
 ## Who decides
 
@@ -95,7 +119,7 @@ it as the *sponsor terms page* in Sponsorship settings.
 ## What sponsors see before they pay
 
 They fill in one form (a headline, a sentence or two, a link, and for an ad a
-picture), then see today's real front page or weekly email with theirs in it, at
+picture, with the next free week already chosen), then see today's real front page or weekly email with theirs in it, at
 computer and phone width. They can change anything and look again. Promoting an
 event needs only a start date, and shows the same simulation.
 

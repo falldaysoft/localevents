@@ -2,6 +2,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
+from django.db.models import Count, Q
 from django.shortcuts import redirect
 from django.urls import path, reverse
 
@@ -10,7 +11,8 @@ import stripe
 from core.admin import SingletonAdmin
 
 from . import payments
-from .models import SponsorConfig, SponsorOrder
+from .models import SponsorCode, SponsorConfig, SponsorOrder
+from .pricing import USED
 
 
 class SponsorConfigForm(forms.ModelForm):
@@ -117,10 +119,10 @@ class SponsorConfigAdmin(SingletonAdmin):
         ("Weekly email sponsor", {
             "fields": ("newsletter_enabled", "newsletter_price"),
         }),
-        ("Timeline ad", {
+        ("Front page ad", {
             "fields": ("ad_enabled", "ad_price", "ad_weekly_slots"),
         }),
-        ("Booking and terms", {"fields": ("weeks_ahead", "terms_page")}),
+        ("Booking and terms", {"fields": ("weeks_ahead", "house_ads", "terms_page")}),
     )
 
     @admin.display(description="Status")
@@ -206,6 +208,35 @@ class SponsorConfigAdmin(SingletonAdmin):
         else:
             messages.success(request, f"Stripe will now notify {url}.")
         return self._back()
+
+
+@admin.register(SponsorCode)
+class SponsorCodeAdmin(admin.ModelAdmin):
+    """Free placements and discounts to hand out."""
+
+    list_display = ("code", "percent_off", "product", "used", "max_uses", "expires_on", "is_active", "note")
+    list_filter = ("is_active", "product")
+    search_fields = ("code", "note")
+    readonly_fields = ("link", "used")
+    fields = (
+        "code", "link", "percent_off", "product", "max_uses", "uses_per_person",
+        "expires_on", "is_active", "note", "used",
+    )
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(
+            used_count=Count("orders", filter=Q(orders__status__in=USED))
+        )
+
+    @admin.display(description="Used")
+    def used(self, obj):
+        return getattr(obj, "used_count", 0)
+
+    @admin.display(description="Link to send")
+    def link(self, obj):
+        if not obj.pk:
+            return "Save it to get a link."
+        return payments.absolute_url(f"{reverse('sponsor_info')}?code={obj.code}")
 
 
 @admin.register(SponsorOrder)

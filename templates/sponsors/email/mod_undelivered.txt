@@ -1,6 +1,6 @@
-{% autoescape off %}{{ order.buyer.email }} paid {{ order.total|default:order.amount }} {{ order.currency|upper }} to sponsor the weekly email for {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }}, and no email carrying it was sent that week.
+{% autoescape off %}{{ order.buyer.email }} {% if order.is_free %}had a free spot sponsoring{% else %}paid {{ order.total|default:order.amount }} {{ order.currency|upper }} to sponsor{% endif %} the weekly email for {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }}, and no email carrying it was sent that week.
 
-Nothing has been refunded and the buyer has not been told. Refund it in the Stripe dashboard, or agree another week with them.
+{% if order.is_free %}They have not been told. You could offer them another week.{% else %}Nothing has been refunded and the buyer has not been told. Refund it in the Stripe dashboard, or agree another week with them.{% endif %}
 
 {{ review_url }}
 {% endautoescape %}

@@ -1,6 +1,7 @@
 """The sponsorship queue. Every view is behind `moderator_required`."""
 
 from django.contrib import messages
+from django.db.models import F
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -19,7 +20,7 @@ VIEWS = {
         "Awaiting review",
         lambda qs, today: qs.filter(
             status__in=[Status.AWAITING_REVIEW, Status.PROCESSING]
-        ).order_by("hold_expires_at"),
+        ).order_by(F("hold_expires_at").asc(nulls_last=True), "starts_on"),
     ),
     "running": (
         "Running and booked",

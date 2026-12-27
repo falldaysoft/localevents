@@ -1,4 +1,4 @@
-{% autoescape off %}{{ order.buyer.email }} withdrew their request to sponsor “{{ event.title|default:order.description }}” before it was decided. The hold on their card has been released, and there is nothing to do.
+{% autoescape off %}{{ order.buyer.email }} withdrew their request to sponsor “{{ event.title|default:order.description }}” before it was decided. {% if not order.is_free %}The hold on their card has been released, and there{% else %}There{% endif %} is nothing to do.
 
 {{ review_url }}
 {% endautoescape %}

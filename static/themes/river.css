@@ -79,6 +79,12 @@
   color: var(--river);
 }
 
+/* The rule above outranks Tailwind's text-white, which left a button that is a
+   link dark blue on near-black. The variable is the one dark.css inverts. */
+[data-theme="river"] a.btn-primary {
+  color: rgb(var(--white, 255 255 255));
+}
+
 /* ── Navigation ────────────────────────────────────────────────────────── */
 
 [data-theme="river"] .le-nav {
@@ -844,7 +850,7 @@
   height: 100%;
 }
 
-/* ── Timeline ad ───────────────────────────────────────────────────────── */
+/* ── Front page ad ───────────────────────────────────────────────────────── */
 
 /* Flat and outlined, where a listing is a raised card with a coloured spine:
    an ad should never pass for something the editor chose to list. */
@@ -902,6 +908,21 @@
 
 [data-theme="river"] .le-ad__host {
   margin-top: 8px;
+}
+
+/* One quiet line where an ad would be, so an empty week costs a reader nothing. */
+[data-theme="river"] .le-house {
+  margin: 22px 0 6px;
+  padding: 12px 18px;
+  border: 1.5px dashed var(--rule);
+  border-radius: 18px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+[data-theme="river"] .le-house a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 @media (max-width: 640px) {
@@ -1169,6 +1190,12 @@
     gap: 10px;
     padding-top: 12px;
     padding-bottom: 12px;
+  }
+
+  /* Signed in, the links no longer fit beside the name: they wrap below it
+     rather than pushing the page wider than the screen. */
+  [data-theme="river"] .le-nav__inner {
+    flex-wrap: wrap;
   }
 
   [data-theme="river"] .le-brand {

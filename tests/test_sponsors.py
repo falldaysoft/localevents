@@ -262,7 +262,7 @@ def test_buying_sends_the_buyer_to_stripe_checkout(client, config, event, buyer,
     client.force_login(buyer)
     response = client.post(
         reverse("sponsor_promote", args=[event.slug]),
-        {"starts_on": timezone.localdate().isoformat(), "note": "Our first year!", "agree": "on"},
+        {"starts_on": timezone.localdate().isoformat(), "agree": "on"},
     )
     assert response.status_code == 303
     assert response["Location"].startswith("https://checkout.stripe.com/")
@@ -270,7 +270,6 @@ def test_buying_sends_the_buyer_to_stripe_checkout(client, config, event, buyer,
     assert order.status == Status.CHECKOUT
     assert order.buyer == buyer and order.event == event
     assert order.amount == Decimal("25.00") and order.currency == "cad"
-    assert order.buyer_note == "Our first year!"
     assert order.stripe_checkout_session_id == f"cs_test_{order.pk}"
 
 
@@ -380,7 +379,7 @@ def test_coming_back_from_checkout_records_the_hold_and_tells_everyone(
     recipients = sorted(m.to[0] for m in mail.outbox)
     assert recipients == ["editor@example.com", "organiser@example.com"]
     buyer_mail = next(m for m in mail.outbox if m.to == ["organiser@example.com"])
-    assert "not charged" in buyer_mail.body
+    assert "charged $28.25 when it's approved" in buyer_mail.body
 
     # The webhook arriving afterwards changes nothing and mails nobody again.
     mail.outbox.clear()

@@ -40,7 +40,11 @@
                 {% if not order.is_weekly %}<span class="block text-slate-500">{% if buyer_relation %}{{ buyer_relation|capfirst }}{% else %}Not linked to this event{% endif %}</span>{% endif %}</dd>
             <dt class="text-slate-500">Amount</dt>
             <dd class="col-span-2">{{ order.amount }} {{ order.currency|upper }}{% if order.tax_amount %} + {{ order.tax_amount }} tax = {{ order.total }}{% endif %}</dd>
-            {% if order.status == "awaiting_review" %}
+            {% if order.code or order.list_price and order.list_price != order.amount %}
+                <dt class="text-slate-500">Code</dt>
+                <dd class="col-span-2">{{ order.code|default:"(deleted)" }}{% if order.list_price %}, off {{ order.list_price }} {{ order.currency|upper }}{% endif %}{% if order.code.note %} <span class="text-slate-500">{{ order.code.note }}</span>{% endif %}</dd>
+            {% endif %}
+            {% if order.status == "awaiting_review" and order.hold_expires_at %}
                 <dt class="text-slate-500">Hold runs out</dt>
                 <dd class="col-span-2 {% if order.hold_urgent %}font-semibold text-red-700{% endif %}">{{ order.hold_expires_at|date:"D j M, H:i" }} (in {{ order.hold_expires_at|timeuntil }})</dd>
             {% endif %}
@@ -70,7 +74,7 @@
                         {% csrf_token %}
                         <label class="block font-medium" for="stop-note">Why (sent to the buyer)</label>
                         <textarea id="stop-note" name="note" rows="3" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
-                        <p class="text-slate-600">It comes off the site at once. Nothing is refunded by this; refund it in Stripe if it's owed.</p>
+                        <p class="text-slate-600">It comes off the site at once.{% if not order.is_free %} Nothing is refunded by this; refund it in Stripe if it's owed.{% endif %}</p>
                         <button type="submit" class="btn-secondary w-full">Stop it</button>
                     </form>
                 </details>
@@ -90,13 +94,13 @@
                     {% csrf_token %}
                     <label class="block text-sm font-medium" for="approve-note">Note to the buyer (optional)</label>
                     <textarea id="approve-note" name="note" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
-                    <button type="submit" class="btn-primary w-full">Approve and charge</button>
+                    <button type="submit" class="btn-primary w-full">{% if order.is_free %}Approve{% else %}Approve and charge{% endif %}</button>
                 </form>
                 <form method="post" action="{% url 'mod_sponsor_reject' order.pk %}" class="card space-y-3">
                     {% csrf_token %}
                     <label class="block text-sm font-medium" for="reject-note">Why not (sent to the buyer)</label>
                     <textarea id="reject-note" name="note" rows="3" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
-                    <button type="submit" class="btn-secondary w-full">Reject and release the hold</button>
+                    <button type="submit" class="btn-secondary w-full">{% if order.is_free %}Reject{% else %}Reject and release the hold{% endif %}</button>
                 </form>
             {% endif %}
 

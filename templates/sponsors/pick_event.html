@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load event_dates %}
+
+{% block title %}Pick your event — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-xl">
+        <h1 class="text-3xl font-semibold tracking-tight">Pick your event</h1>
+        {% if events %}
+            <ul class="mt-6 space-y-3">
+                {% for event in events %}
+                    <li><a href="{% url 'sponsor_promote' event.slug %}" class="card block hover:border-slate-300">
+                        <span class="block font-medium">{{ event.title }}</span>
+                        <span class="mt-0.5 block text-sm text-slate-500">{{ event.next_day|date:"D j M" }}</span>
+                    </a></li>
+                {% endfor %}
+            </ul>
+            <p class="mt-4 text-sm"><a href="{% url 'submit' %}" class="underline">Add a new one</a></p>
+        {% else %}
+            <div class="card mt-6 space-y-3 text-slate-600">
+                <p>Add your event first. It's free, and you can promote it once it's listed.</p>
+                <a href="{% url 'submit' %}" class="btn-primary inline-block">Add an event</a>
+            </div>
+        {% endif %}
+        <p class="mt-4 text-sm text-slate-500">Is your event here under another account? <a href="mailto:{{ CONTACT_EMAIL }}" class="underline">Write to us</a>.</p>
+    </div>
+{% endblock %}

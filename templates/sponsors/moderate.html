@@ -32,7 +32,7 @@
                         </p>
                         {% if order.status == "awaiting_review" %}
                             <p class="mt-0.5 text-xs {% if order.hold_urgent %}font-semibold text-red-700{% else %}text-slate-400{% endif %}">
-                                Hold runs out in {{ order.hold_expires_at|timeuntil }}
+                                {% if order.hold_expires_at %}Hold runs out in {{ order.hold_expires_at|timeuntil }}{% else %}Free, starts {{ order.starts_on|date:"D j M" }}{% endif %}
                             </p>
                         {% endif %}
                     </div>

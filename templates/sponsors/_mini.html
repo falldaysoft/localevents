@@ -1,0 +1,20 @@
+{# A sketch of where it goes: the reader's page in grey, theirs picked out. #}
+<div aria-hidden="true" class="w-24 shrink-0 space-y-1.5 self-start rounded-lg border border-slate-200 bg-slate-50 p-2">
+    {% if kind == "event" %}
+        <div class="rounded bg-sky-800 p-1.5"><div class="h-1.5 w-10 rounded bg-white"></div><div class="mt-1 h-1 w-6 rounded bg-sky-200"></div></div>
+        <div class="h-3 rounded bg-slate-200"></div>
+        <div class="h-3 rounded bg-slate-200"></div>
+        <div class="h-3 rounded bg-slate-200"></div>
+    {% elif kind == "ad" %}
+        <div class="h-3 rounded bg-slate-200"></div>
+        <div class="h-3 rounded bg-slate-200"></div>
+        <div class="flex gap-1 rounded bg-sky-800 p-1"><div class="h-5 w-6 rounded bg-sky-200"></div><div class="flex-1 space-y-1 pt-0.5"><div class="h-1.5 rounded bg-white"></div><div class="h-1 w-5 rounded bg-sky-200"></div></div></div>
+        <div class="h-3 rounded bg-slate-200"></div>
+    {% else %}
+        <div class="h-1.5 w-10 rounded bg-slate-300"></div>
+        <div class="space-y-1 rounded bg-sky-800 p-1.5"><div class="h-1.5 w-10 rounded bg-white"></div><div class="h-1 rounded bg-sky-200"></div></div>
+        <div class="h-1.5 rounded bg-slate-200"></div>
+        <div class="h-1.5 rounded bg-slate-200"></div>
+        <div class="h-1.5 w-12 rounded bg-slate-200"></div>
+    {% endif %}
+</div>

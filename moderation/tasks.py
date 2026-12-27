@@ -82,6 +82,19 @@ def email_submitter(submission_id, kind, message_id=None):
         ),
     }
 
+    if kind == "approved" and submission.event:
+        from sponsors.models import SponsorConfig
+        from sponsors.services import promote_offer
+
+        offer = promote_offer(submission.event, submission.submitted_by)
+        if offer is not None:
+            context.update(
+                offer=offer, currency=SponsorConfig.load().currency,
+                promote_url=absolute_url(
+                    reverse("sponsor_promote", args=[submission.event.slug])
+                ),
+            )
+
     send_mail(
         subject=SUBJECTS[kind].format(site=settings.SITE_NAME),
         message=render_to_string(f"moderation/email/{kind}.txt", context),

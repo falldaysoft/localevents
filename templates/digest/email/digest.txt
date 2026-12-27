@@ -44,7 +44,8 @@ Nothing is listed for the coming week yet. {{ site_url }}
 {% endif %}
 
 --
-You're getting this because you signed up for the weekly email from {{ site_name }}.
+{% if house_ad and not sponsor %}Your business could be in this email: {{ base_url }}{% url 'sponsor_info' %}
+{% endif %}You're getting this because you signed up for the weekly email from {{ site_name }}.
 Star events on the site and the ones on that weekend come first here.
 Unsubscribe: {{ unsubscribe_url }}
 {{ site_name }} · {{ contact_email }}{% if postal_address %}

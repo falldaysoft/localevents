@@ -1,4 +1,4 @@
-{% autoescape off %}Good news — “{{ submission.display_title }}” is now listed on {{ site_name }}.
+{% load sponsor_money %}{% autoescape off %}Good news — “{{ submission.display_title }}” is now listed on {{ site_name }}.
 
 {% if event_url %}You can see it here:
 {{ event_url }}
@@ -7,7 +7,10 @@
 
 {{ submission.decision_note }}
 {% endif %}
-Thanks for taking the time to add it. If anything about the listing needs
+{% if offer %}Want more people to see it? Put it at the top of the listings{% if offer.is_free %}, free for now{% else %} for {{ offer.amount|money:currency }}{% endif %}:
+{{ promote_url }}
+
+{% endif %}Thanks for taking the time to add it. If anything about the listing needs
 changing, reply to this message or write to {{ contact_email }}.
 
 — {{ site_name }}

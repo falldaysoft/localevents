@@ -16,7 +16,8 @@ from events import interest
 from events.models import Category, Event, Occurrence, Venue, occurrence_overlaps
 from events.services import toggle_interest
 from sponsors.results import record_page
-from sponsors.services import timeline_ads
+from sponsors.models import SponsorOrder
+from sponsors.services import house_ad, timeline_ads
 from sponsors.traffic import record_front_page
 
 from .filters import WHEN_CHOICES, EventFilter, active_venues
@@ -81,7 +82,14 @@ def index(request):
     first_page = context["page_from"] is None
     takes_ads = first_page and not context["filters"].hide_commercial
     if takes_ads:
-        ads = place_ads(context, timeline_ads())
+        running = timeline_ads()
+        ads = place_ads(context, running)
+        # An empty spot says it can be had, but only on the front page as it
+        # comes: someone searching is looking for something else.
+        if not running and not context["filters"].is_active:
+            house = house_ad(SponsorOrder.Product.TIMELINE_AD)
+            if house:
+                place_ads(context, [house])
     record_page(request, context, ads)
     record_front_page(
         request,
@@ -243,11 +251,15 @@ def my_events(request):
         .order_by("-created_at")
     )
 
-    submissions = None
+    submissions, promotable_ids = None, set()
     if request.user.is_authenticated:
+        from sponsors.models import SponsorConfig
+        from sponsors.services import promotable_events
         from submissions.models import Submission
 
-        submissions = Submission.objects.filter(submitted_by=request.user)
+        submissions = Submission.objects.filter(submitted_by=request.user).select_related("event")
+        if SponsorConfig.load().on_sale:
+            promotable_ids = {e.pk for e in promotable_events(request.user)}
 
     context.update(
         {
@@ -255,6 +267,7 @@ def my_events(request):
             "cancelled": [e for e in unlisted if e.called_off],
             "past": [e for e in unlisted if not e.called_off],
             "submissions": submissions,
+            "promotable_ids": promotable_ids,
             "site_config": SiteConfig.load(),
         }
     )

@@ -1,4 +1,8 @@
 {# A paid ad between two days. Labelled before anything else is read. #}
+{% load sponsor_money %}
+{% if ad.is_house %}
+<p class="le-house">Your business here{% if ad.price %}, {{ ad.price|money:ad.currency }} a week{% else %}, free for now{% endif %}. <a href="{% url 'sponsor_info' %}">Advertise on {{ SITE_NAME }}</a></p>
+{% else %}
 <article class="le-ad">
     <img src="{{ ad.image_url }}" alt="{{ ad.image_alt }}" loading="lazy">
     <div class="le-ad__txt">
@@ -8,3 +12,4 @@
         <p class="le-ad__host">{{ ad.link_host }}</p>
     </div>
 </article>
+{% endif %}

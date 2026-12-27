@@ -5,11 +5,11 @@
 {{ order.link_url }}
 {% endif %}
 Run: {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}
-Held on their card: {{ order.total|default:order.amount }} {{ order.currency|upper }}
+{% if order.is_free %}Free{% else %}Held on their card: {{ order.total|default:order.amount }} {{ order.currency|upper }}{% endif %}{% if order.code %} (code {{ order.code }}){% endif %}
 {% if order.buyer_note %}
 Their note:
 {{ order.buyer_note }}
 {% endif %}
-The card hold runs out {{ order.hold_expires_at|date:"D j M, H:i" }}. Approve to charge it, reject to release it:
+{% if order.is_free %}Approve or reject it:{% else %}The card hold runs out {{ order.hold_expires_at|date:"D j M, H:i" }}. Approve to charge it, reject to release it:{% endif %}
 {{ review_url }}
 {% endautoescape %}

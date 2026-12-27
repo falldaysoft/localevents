@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import stripe
 from django.conf import settings
 from django.contrib import messages
+from django.core.cache import cache
 from django.db import DatabaseError
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseNotModified
@@ -13,33 +14,111 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.csp import CSP
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csp import csp_override
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
+from events.interest import client_ip
 from events.models import Event
 
-from . import payments, results, services, traffic
+from . import payments, pricing, results, services, traffic
+from .errors import CodeError
 from .forms import AdForm, PromoteForm, WeeklyForm
 from .models import SponsorConfig, SponsorImage, SponsorOrder, SponsorStat
 
 logger = logging.getLogger("sponsors")
 
 
+CODE_KEY = "sponsor_code"
+# Wrong guesses an address may make in an hour before the box stops answering.
+CODE_TRIES = 20
+
+
+def _remember_code(request, text):
+    """Keep a code for the rest of the visit; returns what is wrong with it, or ""."""
+    key = f"sponsor-code-tries:{client_ip(request)}"
+    if cache.get(key, 0) >= CODE_TRIES:
+        return "That's a lot of codes. Try again in an hour."
+    code = pricing.find(text)
+    if code is None:
+        cache.add(key, 0, 3600)
+        cache.incr(key)
+        return "We don't recognise that code. Check it and try again."
+    if not code.is_live:
+        return "That code has ended."
+    request.session[CODE_KEY] = code.code
+    return ""
+
+
+def _quote(request, product, config):
+    return pricing.quote(product, config, request.user, request.session.get(CODE_KEY, ""))
+
+
+def _take_code(request, call):
+    """Run a purchase with this visit's code, which is spent once it works.
+
+    One that turns out not to work is forgotten, so the page comes back with
+    the full price on it rather than failing the same way again.
+    """
+    text = request.session.get(CODE_KEY, "")
+    try:
+        return call(text)
+    except CodeError:
+        request.session.pop(CODE_KEY, None)
+        raise
+
+
+@require_POST
+def use_code(request):
+    text = request.POST.get("code", "")
+    if not text.strip():
+        request.session.pop(CODE_KEY, None)
+    elif problem := _remember_code(request, text):
+        messages.error(request, problem)
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, {request.get_host()}, request.is_secure()):
+        back = reverse("sponsor_info")
+    return redirect(back)
+
+
 def sponsor_info(request):
-    """What can be bought, for how much, and how it is decided."""
+    """What do you want to promote? One card for each answer.
+
+    `?code=` is an invitation: the link someone is sent with their free week
+    in it, so there is nothing to type and every price already reflects it.
+    """
     config = SponsorConfig.load()
     if not config.on_sale:
         raise Http404
+    if request.GET.get("code") and (problem := _remember_code(request, request.GET["code"])):
+        messages.error(request, problem)
     Product = SponsorOrder.Product
+    code = pricing.find(request.session.get(CODE_KEY, ""))
     return render(request, "sponsors/info.html", {
         "config": config,
+        "code": code if code and code.is_live else None,
+        "code_box": {"code": code if code and code.is_live else None},
+        "event_quote": _quote(request, Product.PROMOTE_EVENT, config),
+        "newsletter_quote": _quote(request, Product.NEWSLETTER, config),
+        "ad_quote": _quote(request, Product.TIMELINE_AD, config),
         "sells_newsletter": config.sells(Product.NEWSLETTER),
         "sells_ads": config.sells(Product.TIMELINE_AD),
         "front_page_week": traffic.front_page_week(),
         "newsletter_estimate": traffic.for_newsletter(),
         "ad_estimate": traffic.for_ad(),
     })
+
+
+@login_required
+def pick_event(request):
+    """Which of your events? Straight on when there is only one."""
+    if not SponsorConfig.load().on_sale:
+        raise Http404
+    events = list(services.promotable_events(request.user)[:50])
+    if len(events) == 1:
+        return redirect("sponsor_promote", slug=events[0].slug)
+    return render(request, "sponsors/pick_event.html", {"events": events})
 
 
 def terms(request):
@@ -63,8 +142,7 @@ def _book_week(request, product, order=None):
     if order is not None:
         initial = {
             "week": order.starts_on, "headline": order.headline, "body": order.body,
-            "link_url": order.link_url, "image_alt": order.image_alt,
-            "note": order.buyer_note, "agree": True,
+            "link_url": order.link_url,
         }
     has_image = order is not None and SponsorImage.objects.filter(order=order).exists()
     if is_ad:
@@ -76,20 +154,25 @@ def _book_week(request, product, order=None):
         try:
             order = services.save_draft(
                 product, request.user, form.cleaned_data["week"], form.creative(),
-                image=form.cleaned_data.get("image"), note=form.cleaned_data["note"],
-                order=order,
+                image=form.cleaned_data.get("image"), order=order,
             )
         except services.SponsorError as exc:
             form.add_error(None, str(exc))
         else:
             return redirect("sponsor_preview", pk=order.pk)
+    weeks = services.week_calendar(product, config)
+    free = [str(w["monday"]) for w in weeks if not w["full"]]
+    chosen = str(form["week"].value() or "")
+    if chosen not in free:
+        chosen = free[0] if free else ""
     return render(request, "sponsors/book_week.html", {
         "config": config,
         "form": form,
-        "weeks": services.week_calendar(product, config),
+        "weeks": weeks,
+        "any_free": bool(free),
+        "quote": _quote(request, product, config),
         "is_ad": is_ad,
-        "price": config.price_of(product),
-        "chosen": str(form["week"].value() or ""),
+        "chosen": chosen,
         "order": order,
         "has_image": has_image,
         "estimate": traffic.for_ad() if is_ad else traffic.for_newsletter(),
@@ -122,9 +205,15 @@ def draft_edit(request, pk):
 def preview(request, pk):
     """How it will look and how many will see it, before any money is held."""
     order = _draft(request, pk)
+    config = SponsorConfig.load()
     if request.method == "POST":
+        if not request.POST.get("agree"):
+            messages.error(request, "Tick the box to agree to the sponsor terms.")
+            return redirect("sponsor_preview", pk=pk)
         try:
-            _order, url = services.checkout_draft(order, request.user)
+            _order, url = _take_code(
+                request, lambda code: services.checkout_draft(order, request.user, code)
+            )
         except services.SponsorError as exc:
             messages.error(request, str(exc))
             return redirect("sponsor_preview", pk=pk)
@@ -132,7 +221,8 @@ def preview(request, pk):
     is_ad = order.product == SponsorOrder.Product.TIMELINE_AD
     return render(request, "sponsors/preview.html", {
         "order": order,
-        "config": SponsorConfig.load(),
+        "config": config,
+        "quote": _quote(request, order.product, config),
         "is_ad": is_ad,
         "issue_date": None if is_ad else services.issue_date(order.starts_on),
         "estimate": traffic.for_ad() if is_ad else traffic.for_newsletter(),
@@ -274,10 +364,9 @@ def promote(request, slug):
         form = PromoteForm(request.POST)
         if form.is_valid():
             try:
-                _order, url = services.start_promotion(
-                    event, request.user, form.cleaned_data["starts_on"],
-                    note=form.cleaned_data["note"],
-                )
+                _order, url = _take_code(request, lambda code: services.start_promotion(
+                    event, request.user, form.cleaned_data["starts_on"], code=code,
+                ))
             except services.SponsorError as exc:
                 form.add_error(None, str(exc))
             else:
@@ -306,6 +395,7 @@ def promote(request, slug):
         "event": event,
         "form": form,
         "last_day": last_day,
+        "quote": _quote(request, SponsorOrder.Product.PROMOTE_EVENT, config),
         "window": window,
         "estimate": traffic.for_promotion(event, *window) if window else None,
         "frame_url": reverse("sponsor_promote_frame", args=[event.slug]),

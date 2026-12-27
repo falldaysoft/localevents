@@ -25,6 +25,9 @@
                         {% if submission.is_editable_by_submitter %}
                             <a href="{% url 'submission_detail' submission.pk %}"
                                class="mt-2 block text-sm underline hover:text-slate-900">Finish it</a>
+                        {% elif submission.event_id in promotable_ids %}
+                            <a href="{% url 'sponsor_promote' submission.event.slug %}"
+                               class="mt-2 block text-sm underline hover:text-slate-900">Promote it</a>
                         {% endif %}
                     </div>
                 </div>

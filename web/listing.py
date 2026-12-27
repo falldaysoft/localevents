@@ -119,7 +119,7 @@ def _sponsored(filters, now, preview_event=None):
 
     orders = promoted_orders(now)
     if preview_event is not None:
-        orders.setdefault(preview_event, 0)
+        orders[preview_event] = 0  # What the preview looks for to scroll to.
     if not orders:
         return []
     events = list(
@@ -132,7 +132,7 @@ def _sponsored(filters, now, preview_event=None):
 
 
 def place_ads(listing, ads):
-    """Set each timeline ad among the listings of a front page.
+    """Set each front page ad among the listings of a front page.
 
     Each theme walks its own shape (river goes by day, classic by card), so
     the place is marked on both: after the second day and every second one

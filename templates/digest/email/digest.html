@@ -96,7 +96,8 @@
 
 <tr><td style="padding:28px 24px 24px;font-size:12px;line-height:1.5;color:#64748b;">
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:0 0 16px;">
-    You're getting this because you signed up for the weekly email from {{ site_name }}.
+    {% if house_ad and not sponsor %}Your business could be in this email. <a href="{{ base_url }}{% url 'sponsor_info' %}" style="color:#64748b;">Sponsor an issue</a><br>
+    {% endif %}You're getting this because you signed up for the weekly email from {{ site_name }}.
     Star events on the site and the ones on that weekend come first here.<br>
     <a href="{{ unsubscribe_url }}" style="color:#64748b;">Unsubscribe</a> &middot; <a href="mailto:{{ contact_email }}" style="color:#64748b;">{{ contact_email }}</a>
     {% if postal_address %}<br>{{ postal_address|linebreaksbr }}{% endif %}

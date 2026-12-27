@@ -67,10 +67,10 @@ def form_data(product, **extra):
     data = {
         "week": week["monday"].isoformat(), "headline": "Riverside Bikes",
         "body": "Spring tune-ups from a shop on the trail.",
-        "link_url": "https://bikes.example/tune-up", "agree": "on",
+        "link_url": "https://bikes.example/tune-up",
     }
     if product == Product.TIMELINE_AD:
-        data |= {"image": picture(), "image_alt": "A row of bikes"}
+        data |= {"image": picture()}
     return data | extra
 
 
@@ -99,7 +99,7 @@ def test_an_upgrade_starts_selling_nothing_new(client, config, buyer):  # noqa: 
     client.force_login(buyer)
     for name in ("sponsor_newsletter", "sponsor_ad"):
         assert client.get(reverse(name)).status_code == 404
-    assert b"Timeline ad" not in client.get(reverse("sponsor_info")).content
+    assert b"on the front page" not in client.get(reverse("sponsor_info")).content
 
 
 def test_the_email_spot_is_not_sold_while_the_email_is_off(client, selling, buyer):  # noqa: F811
@@ -131,7 +131,7 @@ def test_booking_goes_to_checkout(client, selling, buyer, stripe_calls, product,
     response = client.post(reverse(url), form_data(product))
     assert response.status_code == 302, response.context["form"].errors
     assert SponsorOrder.objects.get().status == Status.DRAFT and not stripe_calls
-    response = client.post(response["Location"])
+    response = client.post(response["Location"], {"agree": "on"})
     assert response.status_code == 303
     assert response["Location"].startswith("https://checkout.stripe.com/")
     order = SponsorOrder.objects.get()
@@ -147,7 +147,7 @@ def test_a_taken_or_invented_week_is_refused(client, selling, buyer, stripe_call
     make(Product.NEWSLETTER, buyer, monday=datetime.fromisoformat(data["week"]).date())
     assert b"just been taken" in client.post(reverse("sponsor_newsletter"), data).content
     data["week"] = (datetime.fromisoformat(data["week"]) + timedelta(days=1)).date().isoformat()
-    assert b"can&#x27;t be booked" in client.post(reverse("sponsor_newsletter"), data).content
+    assert b"Choose a week from the list" in client.post(reverse("sponsor_newsletter"), data).content
     assert SponsorOrder.objects.count() == 1
 
 

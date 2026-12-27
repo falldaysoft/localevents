@@ -1,6 +1,6 @@
-{% autoescape off %}A paid promotion has stopped early because its event was taken off the site: {{ order.description }}, booked {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }} by {{ order.buyer.email }} for {{ order.total|default:order.amount }} {{ order.currency|upper }}.
+{% autoescape off %}A promotion has stopped early because its event was taken off the site: {{ order.description }}, booked {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }} by {{ order.buyer.email }}{% if order.is_free %}, free of charge{% else %} for {{ order.total|default:order.amount }} {{ order.currency|upper }}{% endif %}.
 
-Nothing has been refunded. If the buyer is owed some or all of it, refund it in the Stripe dashboard and the order will be marked refunded. Putting the event back up does not restart the promotion.
+{% if not order.is_free %}Nothing has been refunded. If the buyer is owed some or all of it, refund it in the Stripe dashboard and the order will be marked refunded. {% endif %}Putting the event back up does not restart the promotion.
 
 {{ review_url }}
 {% endautoescape %}

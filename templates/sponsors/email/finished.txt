@@ -9,7 +9,8 @@ Here is how it did{% if order.measured_from %} (counted from {{ order.measured_f
 {% endif %}
 Day by day, and how it's counted: {{ order_url }}
 All your sponsorships: {{ orders_url }}
-
+{% if sponsor_url %}Run another: {{ sponsor_url }}
+{% endif %}
 Questions? Write to {{ contact_email }}.
 
 — {{ site_name }}

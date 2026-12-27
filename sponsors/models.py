@@ -11,6 +11,7 @@ longer than that lapses on Stripe's side and cannot be approved, which is
 why the queue shows each order's deadline and housekeeping warns before it.
 """
 
+import secrets
 from datetime import timedelta
 from decimal import Decimal
 from urllib.parse import urlsplit
@@ -81,7 +82,7 @@ class SponsorConfig(SingletonModel):
     promote_price = models.DecimalField(
         max_digits=8, decimal_places=2, default=Decimal("25.00"),
         verbose_name="promote an event: price",
-        help_text="Before tax, for one promotion.",
+        help_text="Before tax, for one promotion. 0 gives them away, with no card asked for.",
     )
     promote_max_days = models.PositiveSmallIntegerField(
         default=14, validators=[MinValueValidator(1)],
@@ -105,26 +106,33 @@ class SponsorConfig(SingletonModel):
     newsletter_price = models.DecimalField(
         max_digits=8, decimal_places=2, default=Decimal("50.00"),
         verbose_name="weekly email sponsor: price per issue",
-        help_text="Before tax.",
+        help_text="Before tax. 0 gives them away, with no card asked for.",
     )
     ad_enabled = models.BooleanField(
-        default=False, verbose_name="sell timeline ads",
+        default=False, verbose_name="sell front page ads",
         help_text="A picture, a headline and a link, among the listings on "
         "the front page for a week.",
     )
     ad_price = models.DecimalField(
         max_digits=8, decimal_places=2, default=Decimal("40.00"),
-        verbose_name="timeline ad: price per week", help_text="Before tax.",
+        verbose_name="front page ad: price per week",
+        help_text="Before tax. 0 gives them away, with no card asked for.",
     )
     ad_weekly_slots = models.PositiveSmallIntegerField(
         default=1, validators=[MinValueValidator(1), MaxValueValidator(3)],
-        verbose_name="timeline ad: ads per week",
+        verbose_name="front page ad: ads per week",
         help_text="How many ads may share the front page in one week, up to 3.",
     )
     weeks_ahead = models.PositiveSmallIntegerField(
         default=8, validators=[MinValueValidator(1), MaxValueValidator(26)],
         verbose_name="weeks on the booking calendar",
-        help_text="How far ahead the weekly email and timeline ads can be booked.",
+        help_text="How far ahead the weekly email and front page ads can be booked.",
+    )
+    house_ads = models.BooleanField(
+        default=True, verbose_name="invite advertisers into empty spots",
+        help_text="A small “Your business here” among the listings in a week "
+        "with no ad booked, and a line at the foot of a weekly email with no "
+        "sponsor. Only for what is on sale, and never on a search.",
     )
     terms_page = models.ForeignKey(
         "content.Page", null=True, blank=True, on_delete=models.SET_NULL,
@@ -247,7 +255,7 @@ class SponsorOrder(models.Model):
         # Both are sold by the week, Monday to Sunday, and both carry the
         # buyer's own words rather than a listing's.
         NEWSLETTER = "newsletter", "Weekly email sponsor"
-        TIMELINE_AD = "timeline_ad", "Timeline ad"
+        TIMELINE_AD = "timeline_ad", "Front page ad"
 
     class Status(models.TextChoices):
         # Being written: the buyer is looking at how it would appear, and
@@ -318,6 +326,14 @@ class SponsorOrder(models.Model):
         max_digits=8, decimal_places=2, null=True, blank=True,
         help_text="What the card was held for, tax included.",
     )
+    # Before any code. Null on orders from before there were codes.
+    list_price = models.DecimalField(
+        max_digits=8, decimal_places=2, null=True, blank=True
+    )
+    code = models.ForeignKey(
+        "SponsorCode", null=True, blank=True, on_delete=models.SET_NULL,
+        related_name="orders",
+    )
     livemode = models.BooleanField(default=False)
 
     stripe_checkout_session_id = models.CharField(
@@ -385,6 +401,18 @@ class SponsorOrder(models.Model):
         )
 
     @property
+    def is_free(self):
+        """Given away, so there is no card, no hold and nothing in Stripe."""
+        return self.amount == 0 and not self.stripe_payment_intent_id
+
+    @property
+    def noun(self):
+        """What the buyer would call it."""
+        return {
+            self.Product.NEWSLETTER: "message", self.Product.TIMELINE_AD: "ad",
+        }.get(self.product, "promotion")
+
+    @property
     def is_weekly(self):
         return self.product in (self.Product.NEWSLETTER, self.Product.TIMELINE_AD)
 
@@ -431,8 +459,68 @@ class SponsorOrder(models.Model):
         self.hold_expires_at = now + timedelta(days=HOLD_DAYS)
 
 
+def new_code():
+    """Easy to read out: no letters or digits that pass for one another."""
+    return "".join(secrets.choice("ABCDEFGHJKMNPQRSTUVWXYZ23456789") for _ in range(8))
+
+
+class SponsorCode(models.Model):
+    """A free placement or a discount, to hand to someone.
+
+    One shop's free week, starter credits (several uses each), or a giveaway
+    (many people, once each). A free order skips the card and Stripe entirely,
+    and is reviewed like any other.
+    """
+
+    code = models.CharField(
+        max_length=30, unique=True, default=new_code,
+        help_text="What people type, or follow in the link. Capitals and spaces don't matter.",
+    )
+    percent_off = models.PositiveSmallIntegerField(
+        default=100, validators=[MinValueValidator(1), MaxValueValidator(100)],
+        help_text="100 is free, with no card asked for.",
+    )
+    product = models.CharField(
+        max_length=20, choices=SponsorOrder.Product.choices, blank=True,
+        help_text="Blank works for anything on sale.",
+    )
+    max_uses = models.PositiveIntegerField(
+        null=True, blank=True, default=1, verbose_name="uses in all",
+        help_text="Blank for no limit.",
+    )
+    uses_per_person = models.PositiveSmallIntegerField(
+        default=1, validators=[MinValueValidator(1)],
+        help_text="More than one makes it a set of credits.",
+    )
+    expires_on = models.DateField(
+        null=True, blank=True, help_text="The last day it can be used. Blank for no end.",
+    )
+    is_active = models.BooleanField(default=True, verbose_name="active")
+    note = models.CharField(
+        max_length=200, blank=True, help_text="Who it's for. Only seen here.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "promo code"
+
+    def __str__(self):
+        return self.code
+
+    def save(self, *args, **kwargs):
+        self.code = "".join(self.code.split()).upper()
+        super().save(*args, **kwargs)
+
+    @property
+    def is_live(self):
+        return self.is_active and (
+            self.expires_on is None or self.expires_on >= timezone.localdate()
+        )
+
+
 class SponsorImage(models.Model):
-    """A timeline ad's picture, normalised by `content.images` like any upload.
+    """A front page ad's picture, normalised by `content.images` like any upload.
 
     Not a row in the media library: that serves every image to anyone who
     guesses its number, and this one was uploaded by a stranger and nobody has

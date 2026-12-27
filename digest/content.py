@@ -74,8 +74,10 @@ def base_listing(filters, now, send_date=None):
     not always today: a batch lost on Sunday is finished on Monday, in what
     is by then the next sponsor's week.
     """
-    from sponsors.services import newsletter_sponsor
+    from sponsors.models import SponsorOrder
+    from sponsors.services import house_ad, newsletter_sponsor
 
+    sponsor = newsletter_sponsor(send_date or timezone.localdate(now))
     listing = _listing(
         filters,
         now,
@@ -101,7 +103,8 @@ def base_listing(filters, now, send_date=None):
         "programs": programs[:MAX_PROGRAMS],
         "more_programs": max(len(programs) - MAX_PROGRAMS, 0),
         "more_count": more,
-        "sponsor": newsletter_sponsor(send_date or timezone.localdate(now)),
+        "sponsor": sponsor,
+        "house_ad": None if sponsor else house_ad(SponsorOrder.Product.NEWSLETTER),
     }
 
 

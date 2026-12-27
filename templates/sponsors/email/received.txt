@@ -1,12 +1,10 @@
-{% autoescape off %}Thanks — we've received your request on {{ site_name }}: {{ order.description }}.
+{% load sponsor_money %}{% autoescape off %}Thanks! We're reviewing your {{ order.noun }} on {{ site_name }}: {{ order.description }}.
 
-Your card has been authorised for {{ order.total|default:order.amount }} {{ order.currency|upper }} but not charged. An editor looks at every sponsorship before it runs; you are charged only if it is approved, and if it isn't, the hold is released and nothing is taken.
+{% if order.is_free %}We'll email you when it's approved.{% else %}You'll be charged {{ order.total|default:order.amount|money:order.currency }} when it's approved, and we'll email you.{% endif %}
 
-{% if issue_date %}Issue: {{ issue_date|date:"D j M Y" }}
-{% endif %}Requested run: {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}
+{% if issue_date %}Weekly email: {{ issue_date|date:"D j M Y" }}{% else %}Runs: {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}{% endif %}
 
-You'll hear from us within a few days. You can check on it, or withdraw it, here:
-{{ order_url }}
+See it, or withdraw it: {{ order_url }}
 
 — {{ site_name }}
 {% endautoescape %}

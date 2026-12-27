@@ -1,28 +1,31 @@
 {% extends "base.html" %}
 
-{% block title %}Check your {% if is_ad %}ad{% else %}message{% endif %} — {{ SITE_NAME }}{% endblock %}
+{% block title %}Your {{ order.noun }} — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-    <h1 class="text-3xl font-semibold tracking-tight">This is how it will look</h1>
+    <h1 class="text-3xl font-semibold tracking-tight">Here's your {{ order.noun }}</h1>
     <p class="mt-2 text-slate-600">
-        {% if is_ad %}Today's front page with your ad in it. It would run from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}.
-        {% else %}This week's email with your message in it. Yours would go out on {{ issue_date|date:"D j M Y" }}.{% endif %}
-        The listings around it will be that week's. Nothing has been sent or charged yet.
+        {% if is_ad %}On the front page from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}, among that week's events.
+        {% else %}In the weekly email on {{ issue_date|date:"D j M Y" }}, with that week's events.{% endif %}
     </p>
     <div class="mt-6 grid gap-6 lg:grid-cols-3">
         <div class="lg:col-span-2">{% include "sponsors/_simulation.html" %}</div>
         <div class="space-y-4">
-            {% include "sponsors/_estimate.html" with per_week=is_ad email_only=order.is_newsletter %}
             <div class="card space-y-3 text-sm">
-                <p class="text-lg font-semibold">{{ order.amount }} {{ order.currency|upper }}{% if config.automatic_tax %} <span class="text-sm font-normal text-slate-500">plus applicable tax</span>{% endif %}</p>
-                <form method="post">
+                <p class="text-lg font-semibold">{% include "sponsors/_price.html" %}</p>
+                <form method="post" class="space-y-3">
                     {% csrf_token %}
-                    <button type="submit" class="btn-primary w-full">Continue to payment</button>
+                    {% include "sponsors/_agree.html" with noun=order.noun %}
+                    <button type="submit" class="btn-primary w-full">{% if quote.is_free %}Send it in{% else %}Continue to payment{% endif %}</button>
                 </form>
-                <a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary w-full text-center">Change something</a>
-                <p class="text-slate-500">Your card is held, not charged, until an editor approves it.</p>
-                <p class="break-all text-slate-600">Links to <a href="{{ order.link_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline">{{ order.link_url }}</a></p>
-                <form method="post" action="{% url 'sponsor_draft_discard' order.pk %}">
+                <a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary block w-full text-center">Change something</a>
+                {% if not quote.is_free %}<p class="text-slate-500">You only pay when your {{ order.noun }} is approved.</p>{% endif %}
+                {% include "sponsors/_code.html" %}
+            </div>
+            {% if is_ad %}{% include "sponsors/_estimate.html" with per_week=True %}{% else %}{% include "sponsors/_estimate.html" with email_only=True %}{% endif %}
+            <div class="text-sm text-slate-600">
+                <p class="break-all">Links to <a href="{{ order.link_url }}" target="_blank" rel="nofollow noopener noreferrer" class="underline">{{ order.link_url }}</a></p>
+                <form method="post" action="{% url 'sponsor_draft_discard' order.pk %}" class="mt-2">
                     {% csrf_token %}
                     <button type="submit" class="text-slate-500 underline">Discard this</button>
                 </form>

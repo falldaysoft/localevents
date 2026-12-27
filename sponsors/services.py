@@ -8,26 +8,27 @@ a decision that rolls back never tells anyone anything.
 """
 
 import logging
+from dataclasses import dataclass
 from datetime import timedelta
+from decimal import Decimal
 
 import stripe
 from django.db import DatabaseError, transaction
+from django.db.models import OuterRef, Q, Subquery
+from django.urls import reverse
 from django.utils import timezone
 
 from core.models import SiteConfig
-from events.models import Event
+from events.models import Event, Occurrence, occurrence_overlaps
 from submissions.models import ModerationAction
 
-from . import payments
+from . import payments, pricing
+from .errors import SponsorError
 from .models import HOLD_WARNING, SponsorConfig, SponsorImage, SponsorOrder
 
 logger = logging.getLogger("sponsors")
 
 Status = SponsorOrder.Status
-
-
-class SponsorError(Exception):
-    """Something the person pressing the button should be told, in words."""
 
 
 class AlreadyCharged(SponsorError):
@@ -110,6 +111,35 @@ NOT_YOURS = (
     "can promote an event. If that is you under another account, or you'd "
     "like to sponsor it anyway, contact the editor."
 )
+
+
+def promotable_events(user, now=None):
+    """The events `user` could promote today, soonest first."""
+    if not getattr(user, "is_authenticated", False):
+        return Event.objects.none()
+    coming = Occurrence.objects.filter(
+        occurrence_overlaps(now or timezone.now()), event=OuterRef("pk"), is_cancelled=False
+    ).order_by("start")
+    return (
+        Event.objects.published()
+        .filter(Q(submitted_by=user) | Q(organizer__owner=user))
+        .annotate(next_day=Subquery(coming.values("start")[:1]))
+        .filter(next_day__isnull=False)
+        .order_by("next_day")
+        .distinct()
+    )
+
+
+def promote_offer(event, user):
+    """The price to mention to someone whose event was just listed, or None."""
+    config = SponsorConfig.load()
+    if (
+        not config.on_sale or event is None or user.is_moderator
+        or not promotable(event) or not may_promote(event, user)
+        or last_upcoming_day(event) is None
+    ):
+        return None
+    return pricing.quote(Product.PROMOTE_EVENT, config, user)
 
 
 def last_upcoming_day(event, now=None):
@@ -197,7 +227,7 @@ def promoted_orders(now=None):
 # ---------------------------------------------------------------------------
 # The weekly products
 #
-# The email's sponsor spot and the timeline ad are both sold by the week,
+# The email's sponsor spot and the front page ad are both sold by the week,
 # Monday to Sunday. For the email that is a week rather than a sending date
 # on purpose: the day it goes out is a setting, and moving it from Thursday
 # to Friday must not leave a paid sponsor booked on a day nothing is sent.
@@ -282,13 +312,61 @@ def timeline_ads(now=None):
     )
 
 
+@dataclass
+class HouseAd:
+    """The invitation shown where an ad would be. Nobody bought it, so it is
+    not counted, not labelled "Sponsored", and never beside a real one."""
+
+    price: Decimal
+    currency: str
+    is_house: bool = True
+
+
+def house_ad(product):
+    config = SponsorConfig.load()
+    if not config.house_ads or not config.sells(product):
+        return None
+    return HouseAd(config.price_of(product), config.currency)
+
+
 # ---------------------------------------------------------------------------
 # Buying
 # ---------------------------------------------------------------------------
 
 
-def start_promotion(event, buyer, starts_on, note="", now=None):
-    """Create the order and open Stripe Checkout; returns (order, checkout url)."""
+def _price(order, config, code):
+    """Put the price on an order, inside the transaction that saves it."""
+    quote = pricing.claim(order.product, config, order.buyer, code)
+    order.list_price, order.amount, order.code = quote.list_price, quote.amount, quote.code
+    order.currency = config.currency
+    order.livemode = not config.test_mode
+    if quote.is_free and quote.code is None and SponsorOrder.objects.holding_a_slot().filter(
+        buyer=order.buyer, product=order.product, amount=0, code=None,
+        ends_on__gte=timezone.localdate(),
+    ).exists():
+        # While something is free for everyone, one each at a time, or the
+        # first person along could book every week there is. A code has its
+        # own limits.
+        raise SponsorError(
+            "You already have a free one booked. You can book the next when it has run."
+        )
+
+
+def _submit_free(order):
+    """Straight to review: no card, so no checkout and no hold to run out."""
+    order.status = Status.AWAITING_REVIEW
+    order.authorized_at = timezone.now()
+    order.hold_expires_at = None
+    order.tax_amount = None
+    order.total = order.amount
+    order.save()
+    _mail_buyer(order, "received")
+    _mail_moderators(order, "new")
+    return order, reverse("sponsor_order", args=[order.pk])
+
+
+def start_promotion(event, buyer, starts_on, note="", now=None, code=""):
+    """Create the order and open Stripe Checkout; returns (order, next url)."""
     config = SponsorConfig.load()
     if not config.on_sale:
         raise SponsorError("Sponsorships are not on sale at the moment.")
@@ -308,17 +386,19 @@ def start_promotion(event, buyer, starts_on, note="", now=None):
         raise SponsorError(
             f"Promotion spots are taken on {listed}. Try a later start date."
         )
-    order = SponsorOrder.objects.create(
-        product=SponsorOrder.Product.PROMOTE_EVENT,
-        buyer=buyer,
-        event=event,
-        starts_on=first,
-        ends_on=last,
-        buyer_note=note,
-        currency=config.currency,
-        amount=config.promote_price,
-        livemode=not config.test_mode,
-    )
+    with transaction.atomic():
+        order = SponsorOrder(
+            product=SponsorOrder.Product.PROMOTE_EVENT,
+            buyer=buyer,
+            event=event,
+            starts_on=first,
+            ends_on=last,
+            buyer_note=note,
+        )
+        _price(order, config, code)
+        if order.is_free:
+            return _submit_free(order)
+        order.save()
     return _open_checkout(order, config)
 
 
@@ -327,7 +407,7 @@ def _bookable_week(product, monday, config, now=None):
         raise SponsorError("That isn't on sale at the moment.")
     week = next((w for w in week_calendar(product, config, now) if w["monday"] == monday), None)
     if week is None:
-        raise SponsorError("That week can't be booked. Choose one from the calendar.")
+        raise SponsorError("Choose a week from the list.")
     if week["full"]:
         raise SponsorError("That week has just been taken. Choose another.")
     return week
@@ -346,7 +426,7 @@ def save_draft(product, buyer, monday, creative, *, image=None, note="", order=N
     if product == Product.TIMELINE_AD and image is None and not (
         order and SponsorImage.objects.filter(order=order).exists()
     ):
-        raise SponsorError("A timeline ad needs a picture.")
+        raise SponsorError("Add a picture to your ad.")
     with transaction.atomic():
         if order is None:
             _drafts(buyer, product).delete()
@@ -378,13 +458,13 @@ def _own_draft(order, buyer):
     return order
 
 
-def checkout_draft(order, buyer):
-    """The buyer has seen it and wants it; returns (order, checkout url)."""
+def checkout_draft(order, buyer, code=""):
+    """The buyer has seen it and wants it; returns (order, next url)."""
     config = SponsorConfig.load()
     # Checked again: the week may have gone while they were looking.
     _bookable_week(order.product, order.starts_on, config)
     if order.product == Product.TIMELINE_AD and not SponsorImage.objects.filter(order=order).exists():
-        raise SponsorError("A timeline ad needs a picture.")
+        raise SponsorError("Add a picture to your ad.")
     if SponsorOrder.objects.filter(
         buyer=buyer, status=Status.CHECKOUT, product__in=[Product.NEWSLETTER, Product.TIMELINE_AD]
     ).count() >= MAX_OPEN_CHECKOUTS:
@@ -394,9 +474,10 @@ def checkout_draft(order, buyer):
     # Claimed first, so pressing the button twice opens one payment page.
     with transaction.atomic():
         order = _own_draft(order, buyer)
+        _price(order, config, code)
+        if order.is_free:
+            return _submit_free(order)
         order.status = Status.CHECKOUT
-        order.currency, order.amount = config.currency, config.price_of(order.product)
-        order.livemode = not config.test_mode
         # Housekeeping gives up on a checkout by its age, and a draft may
         # have been written days before it.
         order.created_at = timezone.now()
@@ -687,6 +768,8 @@ def _release_or_unclaim(order):
 
 def _check_stripe(o):
     """Refuse, before claiming, a decision this site's key cannot carry out."""
+    if o.is_free:
+        return
     config = SponsorConfig.load()
     if not config.stripe_secret_key:
         raise SponsorError(f"Stripe can't be asked: {_stripe_said(payments.NotConfigured())}")
@@ -768,6 +851,8 @@ def approve(order, moderator, note=""):
             )
 
     order = _claim(order.pk, Status.APPROVED, moderator=moderator, note=note, check=check)
+    if order.is_free:
+        return _finish_quietly(order)
     try:
         status = payments.capture(order.stripe_payment_intent_id)
     except STRIPE_FAILURES as exc:
@@ -1064,6 +1149,11 @@ def housekeeping(now=None):
     for order in SponsorOrder.objects.filter(
         status=Status.PROCESSING, updated_at__lt=now - STUCK_AFTER
     ):
+        if order.is_free:
+            # Nothing to ask Stripe: the claim is the whole decision.
+            finish(order)
+            done["settled"] += 1
+            continue
         try:
             settled = _settle(order, payments.read_intent_status(order.stripe_payment_intent_id))
         except (*STRIPE_FAILURES, SponsorError):
@@ -1074,7 +1164,11 @@ def housekeeping(now=None):
         else:
             logger.error("sponsor order %s is still processing after settling", order.pk)
 
-    for order in SponsorOrder.objects.awaiting_review().filter(hold_expires_at__lte=now):
+    # A free order has no hold to run out, so it lapses when its dates have gone.
+    for order in SponsorOrder.objects.awaiting_review().filter(
+        Q(hold_expires_at__lte=now)
+        | Q(hold_expires_at__isnull=True, amount=0, ends_on__lt=timezone.localdate(now))
+    ):
         try:
             order = _claim(order.pk, Status.LAPSED, check=_still(Status.AWAITING_REVIEW))
         except SponsorError:

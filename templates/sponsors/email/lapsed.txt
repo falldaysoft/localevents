@@ -1,6 +1,6 @@
-{% autoescape off %}Your request to sponsor “{{ event.title|default:order.description }}” on {{ site_name }} wasn't reviewed in time, and the hold on your card has run out. Sorry about that.
+{% autoescape off %}Your request to sponsor “{{ event.title|default:order.description }}” on {{ site_name }} wasn't reviewed in time. Sorry about that.
 
-Nothing was charged. If you'd still like to go ahead, you're welcome to start again{% if event_url %} from the listing:
+{% if not order.is_free %}Nothing was charged. {% endif %}If you'd still like to go ahead, you're welcome to start again{% if event_url %} from the listing:
 {{ event_url }}{% else %}.{% endif %}
 
 — {{ site_name }}

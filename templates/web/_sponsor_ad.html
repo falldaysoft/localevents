@@ -1,4 +1,10 @@
 {# A paid ad among the listings. Labelled before anything else is read. #}
+{% load sponsor_money %}
+{% if ad.is_house %}
+<li class="rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-600">
+    Your business here{% if ad.price %}, {{ ad.price|money:ad.currency }} a week{% else %}, free for now{% endif %}. <a href="{% url 'sponsor_info' %}" class="underline">Advertise on {{ SITE_NAME }}</a>
+</li>
+{% else %}
 <li class="card">
     <article class="flex flex-col gap-4 sm:flex-row">
         <img src="{{ ad.image_url }}" alt="{{ ad.image_alt }}" loading="lazy" class="max-h-60 w-full rounded-lg object-contain sm:w-52">
@@ -12,3 +18,4 @@
         </div>
     </article>
 </li>
+{% endif %}

@@ -18,6 +18,8 @@ from .test_sponsor_weekly import (  # noqa: F401  (fixtures)
     moderator, picture, reader, selling, stripe_calls,
 )
 
+AGREE = {"agree": "on"}
+
 
 @pytest.fixture
 def draft(selling, buyer, reader):  # noqa: F811
@@ -95,7 +97,7 @@ def test_changing_the_words_keeps_the_picture(reader, draft):  # noqa: F811
     before = SponsorImage.objects.get(order=order).checksum
     edit = reverse("sponsor_draft_edit", args=[order.pk])
     page = reader.get(edit).content.decode()
-    assert "Riverside Bikes" in page and order.image_url in page and "checked" in page
+    assert "Riverside Bikes" in page and order.image_url in page
     data = form_data(Product.TIMELINE_AD, headline="Trail Bikes")
     del data["image"]
     assert reader.post(edit, data).status_code == 302
@@ -115,19 +117,19 @@ def test_a_new_draft_replaces_the_last(draft):
 def test_backing_out_of_payment_loses_nothing(reader, draft, stripe_calls):  # noqa: F811
     order = draft(Product.TIMELINE_AD)
     preview = reverse("sponsor_preview", args=[order.pk])
-    assert reader.post(preview).status_code == 303
-    assert reader.post(preview).status_code == 404  # one payment page, not two
+    assert reader.post(preview, AGREE).status_code == 303
+    assert reader.post(preview, AGREE).status_code == 404  # one payment page, not two
     stripe_calls.state["session_status"] = "open"
     reader.post(reverse("sponsor_order_reopen", args=[order.pk]))
     order.refresh_from_db()
     assert order.status == Status.DRAFT and order.headline == "Riverside Bikes"
     assert ("expire", f"cs_test_{order.pk}") in stripe_calls
-    assert reader.post(preview).status_code == 303
+    assert reader.post(preview, AGREE).status_code == 303
 
 
 def test_reopening_after_paying_keeps_the_payment(reader, draft, stripe_calls):  # noqa: F811
     order = draft(Product.TIMELINE_AD)
-    reader.post(reverse("sponsor_preview", args=[order.pk]))
+    reader.post(reverse("sponsor_preview", args=[order.pk]), AGREE)
     stripe_calls.state["fail"].add("expire")
     reader.post(reverse("sponsor_order_reopen", args=[order.pk]))
     order.refresh_from_db()
@@ -140,7 +142,7 @@ def test_a_week_taken_while_looking_is_not_sold_twice(reader, draft, buyer, stri
         product=Product.NEWSLETTER, buyer=buyer, status=Status.APPROVED, currency="cad",
         amount=50, starts_on=order.starts_on, ends_on=order.ends_on,
     )
-    response = reader.post(reverse("sponsor_preview", args=[order.pk]), follow=True)
+    response = reader.post(reverse("sponsor_preview", args=[order.pk]), AGREE, follow=True)
     assert b"just been taken" in response.content
     order.refresh_from_db()
     assert order.status == Status.DRAFT and not stripe_calls
@@ -235,7 +237,7 @@ def test_the_promotion_estimate_follows_the_date(client, config, event, buyer): 
 def test_the_estimate_is_shown_where_the_decision_is_made(reader, draft, event):  # noqa: F811
     history(8, ads=200)
     order = draft(Product.TIMELINE_AD)
-    for url in (reverse("sponsor_ad"), reverse("sponsor_preview", args=[order.pk]), reverse("sponsor_info")):
+    for url in (reverse("sponsor_preview", args=[order.pk]), reverse("sponsor_info")):
         page = reader.get(url).content.decode()
         # The separator is the locale's: a comma, or a no-break space.
         assert re.search(r"1[,\s]400", page), url

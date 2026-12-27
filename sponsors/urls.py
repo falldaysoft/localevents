@@ -4,6 +4,8 @@ from . import views
 
 urlpatterns = [
     path("sponsor/", views.sponsor_info, name="sponsor_info"),
+    path("sponsor/code/", views.use_code, name="sponsor_code"),
+    path("sponsor/event/", views.pick_event, name="sponsor_pick_event"),
     path("sponsor/terms/", views.terms, name="sponsor_terms"),
     path("sponsor/weekly-email/", views.book_newsletter, name="sponsor_newsletter"),
     path("sponsor/ad/", views.book_ad, name="sponsor_ad"),

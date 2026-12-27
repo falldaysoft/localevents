@@ -33,8 +33,8 @@
             </ul>
         {% else %}
             <div class="card mt-6 text-sm text-slate-600">
-                Nothing yet. To promote an event, open its page and press <em>Promote this event</em>.{% if SPONSORS_ON %}
-                <a href="{% url 'sponsor_info' %}" class="underline">See everything you can sponsor</a>.{% endif %}
+                Your ads and promoted events will show up here.{% if SPONSORS_ON %}
+                <a href="{% url 'sponsor_info' %}" class="underline">Start one</a>.{% endif %}
             </div>
         {% endif %}
     </div>

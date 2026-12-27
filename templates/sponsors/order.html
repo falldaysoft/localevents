@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load sponsor_money %}
 
 {% block title %}Sponsorship — {{ SITE_NAME }}{% endblock %}
 
@@ -12,19 +13,19 @@
 
         <div class="card mt-6 space-y-2 text-sm">
             {% if order.status == "checkout" %}
-                <p>Payment hasn't been completed. If you closed the payment page, {% if order.is_weekly %}nothing you wrote is lost.{% else %}you can start again from the event.{% endif %}</p>
+                <p>{% if order.is_weekly %}Your {{ order.noun }} is saved. Go back to it to finish paying.{% else %}Finish paying to send this in, or start again from the event.{% endif %}</p>
             {% elif order.status == "awaiting_review" %}
-                <p>Thanks — your card is authorised for {{ order.total|default:order.amount }} {{ order.currency|upper }} but <strong>not charged</strong>. An editor will review it soon. You'll be charged only if it's approved.</p>
+                <p>Thanks! We're reviewing your {{ order.noun }}. {% if order.is_free %}We'll email you when it's approved.{% else %}You'll be charged {{ order.total|default:order.amount|money:order.currency }} when it's approved, and we'll email you.{% endif %}</p>
             {% elif order.status == "processing" %}
                 <p>A decision has been made and is being completed. You'll get an email in a few minutes.</p>
             {% elif order.status == "approved" %}
-                <p>Approved. Your card was charged {{ order.total|default:order.amount }} {{ order.currency|upper }}; Stripe emailed the receipt.</p>
+                <p>Approved!{% if not order.is_free %} You were charged {{ order.total|default:order.amount|money:order.currency }}, and Stripe emailed your receipt.{% endif %}</p>
             {% elif order.status == "rejected" %}
-                <p>This one wasn't accepted, and nothing was charged.</p>
+                <p>We couldn't run this one.{% if not order.is_free %} Nothing was charged.{% endif %}</p>
             {% elif order.status == "withdrawn" %}
-                <p>You withdrew this request. Nothing was charged.</p>
+                <p>You withdrew this one.{% if not order.is_free %} Nothing was charged.{% endif %}</p>
             {% elif order.status == "lapsed" %}
-                <p>This request wasn't reviewed before the hold on your card ran out. Nothing was charged.</p>
+                <p>Sorry, we didn't get to this one in time.{% if not order.is_free %} Nothing was charged.{% endif %}</p>
             {% elif order.status == "stopped" %}
                 <p>This sponsorship was stopped early. If you have a question about it or about a refund, write to <a href="mailto:{{ CONTACT_EMAIL }}" class="underline">{{ CONTACT_EMAIL }}</a>.</p>
             {% elif order.status == "refunded" %}
@@ -55,7 +56,7 @@
                 <dd class="col-span-2">{{ issue_date|date:"D j M Y" }}</dd>
             {% endif %}
             <dt class="text-slate-500">Price</dt>
-            <dd class="col-span-2">{{ order.amount }} {{ order.currency|upper }}{% if order.tax_amount %} + {{ order.tax_amount }} tax{% endif %}</dd>
+            <dd class="col-span-2">{% if order.is_free %}Free{% else %}{{ order.amount|money:order.currency }}{% if order.tax_amount %} + {{ order.tax_amount|money:order.currency }} tax{% endif %}{% endif %}{% if order.code %} <span class="text-slate-500">with code {{ order.code }}</span>{% endif %}</dd>
             {% if order.buyer_note %}
                 <dt class="text-slate-500">Your note</dt>
                 <dd class="col-span-2 whitespace-pre-line">{{ order.buyer_note }}</dd>
@@ -74,7 +75,7 @@
                     <summary class="cursor-pointer underline hover:text-slate-800">Withdraw this request</summary>
                     <form method="post" action="{% url 'sponsor_order_withdraw' order.pk %}" class="card mt-3 space-y-3">
                         {% csrf_token %}
-                        <p>Withdrawing releases the hold on your card. Nothing is charged.</p>
+                        {% if not order.is_free %}<p>This releases the hold on your card.</p>{% endif %}
                         <button type="submit" class="btn-secondary">Withdraw it</button>
                     </form>
                 </details>

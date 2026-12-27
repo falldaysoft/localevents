@@ -30,6 +30,7 @@ Last updated after the multi-day work that followed Phase 4.
 | weekly email: signup, per-reader content, sending, moderator screens, master switch, each run's plain copy kept (localevents.14.1–14.5) | done | this commit |
 | sponsorships: Promote an event, Stripe Checkout held until approval, moderator queue (localevents.19.1–19.3) | done; review findings 1–9 fixed with regression tests; not yet run against Stripe | this commit |
 | sponsorships: weekly email sponsor, timeline ads, live results and summary for sponsors, terms page, setup guide (localevents.19.4–19.7) | done; seen in a browser with demo data, not yet bought through Stripe | this commit |
+| sponsorships: simpler advertiser pages, promo codes and free orders, filler for empty spots, prompts to organisers (localevents.30–32) | done; seen in a browser with demo data | this commit |
 | search keywords: `Event.keywords` from extraction, schema.org, a follow-up read and a backfill (localevents.22) | done; tested, not yet run against a real model | this commit |
 | 5 — feed importers | **next** | |
 | 6 — outbound feeds (ICS/RSS/JSON) | not started | |
