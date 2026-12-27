@@ -1,4 +1,5 @@
 from allauth.account.forms import SignupForm as AllauthSignupForm
+from allauth.socialaccount.forms import SignupForm as AllauthSocialSignupForm
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import (
@@ -125,6 +126,40 @@ class SignupForm(AllauthSignupForm):
             if getattr(exc, "code", None) == "email_taken":
                 raise forms.ValidationError(EMAIL_TAKEN) from exc
             raise
+
+
+class SocialSignupForm(AllauthSocialSignupForm):
+    """The one question asked of someone new who arrives through Google.
+
+    Their address came from Google, already confirmed, so it is shown on the
+    page and is not a field: an edited one would be an address nobody proved.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.pop("email", None)
+        username = self.fields["username"]
+        username.label = DISPLAY_NAME_LABEL
+        username.help_text = DISPLAY_NAME_HELP
+        username.widget.attrs.update(
+            placeholder=DISPLAY_NAME_LABEL, autocomplete="nickname", autofocus=True
+        )
+
+    def clean_username(self):
+        try:
+            return super().clean_username()
+        except forms.ValidationError as exc:
+            if getattr(exc, "code", None) == "username_taken":
+                raise forms.ValidationError(DISPLAY_NAME_TAKEN) from exc
+            raise
+
+    def clean(self):
+        cleaned = super().clean()
+        # Checked before this page was shown, but the page can sit open.
+        email = self.sociallogin.user.email
+        if get_user_model().objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError(EMAIL_TAKEN)
+        return cleaned
 
 
 class ClaimForm(forms.Form):

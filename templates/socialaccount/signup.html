@@ -1,0 +1,16 @@
+{% extends "socialaccount/base_entrance.html" %}
+{% load allauth %}
+{# Where someone new lands after Google. Only the display name is left to ask. #}
+
+{% block head_title %}Choose a display name{% endblock head_title %}
+
+{% block content %}
+    <h1>Choose a display name</h1>
+    <p>You're signing up as {{ account.extra_data.email }}.</p>
+    <form method="post" action="{% url 'socialaccount_signup' %}">
+        {% csrf_token %}
+        {% element fields form=form unlabeled=True %}{% endelement %}
+        {{ redirect_field }}
+        <button type="submit">Create account</button>
+    </form>
+{% endblock content %}

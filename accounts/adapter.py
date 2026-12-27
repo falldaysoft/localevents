@@ -10,7 +10,6 @@ from django.contrib.auth import get_user_model
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
-from django.utils.crypto import get_random_string
 
 # The two login stages that exist only to make a passkey a *second* factor.
 # Named as strings because that is how allauth lists them.
@@ -118,21 +117,6 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     def _back_to_sign_in(self, request, message):
         messages.info(request, message)
         raise ImmediateHttpResponse(redirect("account_login"))
-
-    def populate_user(self, request, sociallogin, data):
-        """Give them a plain placeholder as the public display name.
-
-        Google is asked for an address and nothing else, so there is no name
-        to use, and allauth's own fallback is the part of the address before
-        the @, which would print half of someone's email beside every event
-        they post. The account page is where they pick their own.
-        """
-        user = super().populate_user(request, sociallogin, data)
-        name = "Member"
-        while get_user_model().objects.filter(username__iexact=name).exists():
-            name = f"Member{get_random_string(5, '0123456789')}"
-        user.username = name
-        return user
 
     def get_connect_redirect_url(self, request, socialaccount):
         return reverse("profile")

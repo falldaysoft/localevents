@@ -25,7 +25,7 @@ def google(settings, monkeypatch, client):
         }
     }
 
-    def sign_in(email="pat@gmail.com", sub="1", process="login", next="", **claims):
+    def sign_in(email="pat@gmail.com", sub="1", process="login", next="", name="Pat", **claims):
         claims = {
             "iss": "https://accounts.google.com", "aud": "cid", "sub": sub,
             "iat": 1, "exp": 9999999999, "email": email, "email_verified": True,
@@ -41,7 +41,10 @@ def google(settings, monkeypatch, client):
         assert start.status_code == 302
         assert start.url.startswith("https://accounts.google.com/")
         state = parse_qs(urlparse(start.url).query)["state"][0]
-        return client.get(reverse("google_callback"), {"code": "c", "state": state})
+        response = client.get(reverse("google_callback"), {"code": "c", "state": state})
+        if name and response.url == reverse("socialaccount_signup"):
+            response = client.post(response.url, {"username": name})
+        return response
 
     return sign_in
 
@@ -78,32 +81,59 @@ def test_the_csp_lets_the_button_reach_google(client, google):
     assert "https://accounts.google.com" in form_action
 
 
-def test_a_new_person_is_signed_in_with_nothing_to_fill_in(
+def test_a_new_person_chooses_a_display_name_and_nothing_else(
     client, google, django_user_model, mailoutbox
 ):
-    response = google(next="/submit/")
+    response = google(next="/submit/", name=None)
+    assert response.url == reverse("socialaccount_signup")
+    assert not django_user_model.objects.exists()
+    assert signed_in_as(client) is None
+
+    page = client.get(response.url)
+    assert list(page.context["form"].fields) == ["username"]
+    assert not page.context["form"]["username"].value()
+    assert b"pat@gmail.com" in page.content
+
+    response = client.post(
+        response.url, {"username": "Pat", "email": "someone.else@example.com"}
+    )
     assert response.status_code == 302 and response.url == "/submit/"
     user = django_user_model.objects.get()
     assert signed_in_as(client) == str(user.pk)
-    assert user.username == "Member"
+    assert (user.username, user.email) == ("Pat", "pat@gmail.com")
     assert EmailAddress.objects.get(user=user).verified
     assert not mailoutbox
+
+
+@pytest.mark.parametrize(
+    "name, says", [("PAT", "already taken"), ("", "required")]
+)
+def test_a_name_that_will_not_do_is_asked_for_again(
+    client, google, django_user_model, name, says
+):
+    django_user_model.objects.create_user(username="pat", email="other@example.com")
+    response = google(name=None)
+    page = client.post(response.url, {"username": name})
+    assert page.status_code == 200 and says in page.content.decode()
+    assert signed_in_as(client) is None
+    assert client.post(response.url, {"username": "PatTwo"}).status_code == 302
+    assert signed_in_as(client)
+
+
+def test_an_account_made_while_the_page_sat_open_is_not_doubled(
+    client, google, django_user_model
+):
+    response = google(name=None)
+    make_user(django_user_model, "pat@gmail.com")
+    page = client.post(response.url, {"username": "Pat"})
+    assert page.status_code == 200
+    assert django_user_model.objects.count() == 1
 
 
 def test_only_the_address_is_asked_for(client, google):
     start = client.post(reverse("google_login"))
     scope = parse_qs(urlparse(start.url).query)["scope"][0]
     assert set(scope.split()) == {"openid", "email"}
-
-
-def test_display_names_are_placeholders_that_never_show_the_address(
-    google, django_user_model
-):
-    google()
-    google(email="secret.name@gmail.com", sub="2")
-    names = set(django_user_model.objects.values_list("username", flat=True))
-    assert len(names) == 2
-    assert all(name.startswith("Member") for name in names)
 
 
 def test_gmail_lands_in_the_account_that_address_already_has(

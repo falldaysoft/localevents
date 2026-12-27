@@ -180,8 +180,9 @@ grants nothing a password reset would not; any other address that already has an
 account is sent to sign in and connect from the profile page, because Google
 checked it once and it may have changed hands. An account whose address was
 never confirmed loses its password and passkeys before its owner is let in. Only the
-address is asked for, never the name or photo, so the display name starts as
-"Member": allauth's fallback would publish half the email address. The client comes from `GOOGLE_CLIENT_ID` and
+address is asked for, never the name or photo, so someone new picks a display
+name (`SocialSignupForm`) before the account exists. The address is shown there
+but is not a field, because an edited one would be unproven. The client comes from `GOOGLE_CLIENT_ID` and
 `GOOGLE_CLIENT_SECRET`; with either blank there is no button and the URLs 404.
 `form-action` in the CSP lists accounts.google.com, because Chrome applies it to
 the redirect. Setup is in `docs/GOOGLE_SIGN_IN.md`.

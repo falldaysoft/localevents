@@ -44,8 +44,8 @@ the account page.
 
 ## Who lands where
 
-- Someone new gets an account with their address already confirmed and a
-  placeholder display name ("Member"), which they can change.
+- Someone new chooses a display name, and has an account with their address
+  already confirmed.
 - A Gmail or Google Workspace address opens the account it already has here.
 - Any other address that already has an account is asked to sign in as usual
   and connect Google from the account page.
