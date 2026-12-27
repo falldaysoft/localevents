@@ -6,7 +6,7 @@ psycopg[binary]>=3.2
 whitenoise>=6.8
 
 # Accounts. Email is the login identifier; mfa provides passkeys.
-django-allauth[mfa]>=65.0
+django-allauth[mfa,socialaccount]>=65.0
 
 # Background tasks. Django 6 ships the `django.tasks` API; this package
 # supplies the DatabaseBackend and the `db_worker` management command.

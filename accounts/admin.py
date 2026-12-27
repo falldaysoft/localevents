@@ -1,7 +1,13 @@
+from allauth.socialaccount.models import SocialApp, SocialToken
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
 from .models import ApiToken, User
+
+# The Google client comes from the environment. A second copy typed in here
+# would clash with it and break sign-in, and no Google tokens are kept.
+admin.site.unregister(SocialApp)
+admin.site.unregister(SocialToken)
 
 
 @admin.register(User)

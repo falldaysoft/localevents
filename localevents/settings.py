@@ -105,6 +105,8 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.mfa",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     # Project
     "accounts",
     "content",
@@ -321,6 +323,31 @@ MFA_PASSKEY_SIGNUP_ENABLED = False
 # is the whole reason a custom account adapter exists.
 ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"
 
+# Sign in with Google. Off, with no button anywhere, unless both are set. Each
+# site registers its own OAuth client; docs/GOOGLE_SIGN_IN.md is the walkthrough.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialAccountAdapter"
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APPS": (
+            [{"client_id": GOOGLE_CLIENT_ID, "secret": GOOGLE_CLIENT_SECRET}]
+            if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET
+            else []
+        ),
+        # Not "profile": the address is all this site needs, and people are
+        # rightly wary of handing over a name and a photo to sign in.
+        "SCOPE": ["openid", "email"],
+        # Otherwise Google silently reuses whichever account the browser last
+        # used, which on a shared laptop is somebody else's.
+        "AUTH_PARAMS": {"prompt": "select_account"},
+        "OAUTH_PKCE_ENABLED": True,
+    }
+}
+# Which addresses may do this is narrowed in the adapter.
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/"
 
@@ -432,7 +459,8 @@ SECURE_CSP = {
     "base-uri": [CSP.SELF],
     # Stripe Checkout: the promote form POSTs here and is redirected there,
     # and Chrome applies form-action to the redirect as well as the form.
-    "form-action": [CSP.SELF, "https://checkout.stripe.com"],
+    # The Google button is the same shape: a POST here, then a redirect there.
+    "form-action": [CSP.SELF, "https://checkout.stripe.com", "https://accounts.google.com"],
 }
 
 

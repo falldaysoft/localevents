@@ -64,6 +64,8 @@
            colour but no background, so without it the bg-slate-900 from the
            rule above shows through and the button reads as grey-on-black. */
         .auth-page #passkey_login { @apply btn-secondary w-full justify-center bg-white; }
+        .auth-page .google-sign-in { @apply mt-3; }
+        .auth-page .google-sign-in button { @apply btn-secondary w-full justify-center gap-2 bg-white; }
         .auth-page hr { @apply my-6 border-slate-200; }
         /* The sign-in page's way out to registration. A button, not the link
            in a sentence allauth ships, because that one goes unread. Secondary

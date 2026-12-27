@@ -1,5 +1,6 @@
 from allauth.account.utils import perform_login
 from allauth.mfa.models import Authenticator
+from allauth.socialaccount.models import SocialAccount
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -62,6 +63,9 @@ def profile(request):
             "passkey_count": Authenticator.objects.filter(
                 user=request.user, type=Authenticator.Type.WEBAUTHN
             ).count(),
+            "google_account": SocialAccount.objects.filter(
+                user=request.user, provider="google"
+            ).first(),
             "may_hold_token": may_hold_token(request.user),
             "api_tokens": (
                 request.user.api_tokens.active()

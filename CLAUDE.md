@@ -172,6 +172,20 @@ on the sign-in page. Two tests in `tests/test_profile.py` hold this, because an
 allauth upgrade restoring the default would present as a security feature
 rather than a regression.
 
+**Google sign-in opens the account the address already has, when Google runs
+that address.** `accounts.adapter.SocialAccountAdapter` holds the rules. A
+returning person is matched on Google's permanent id, never on email. The first
+time, a Gmail or Workspace address (`hd`) opens the existing account, which
+grants nothing a password reset would not; any other address that already has an
+account is sent to sign in and connect from the profile page, because Google
+checked it once and it may have changed hands. An account whose address was
+never confirmed loses its password and passkeys before its owner is let in. Only the
+address is asked for, never the name or photo, so the display name starts as
+"Member": allauth's fallback would publish half the email address. The client comes from `GOOGLE_CLIENT_ID` and
+`GOOGLE_CLIENT_SECRET`; with either blank there is no button and the URLs 404.
+`form-action` in the CSP lists accounts.google.com, because Chrome applies it to
+the redirect. Setup is in `docs/GOOGLE_SIGN_IN.md`.
+
 **Two orthogonal axes on `Event`.** `listing_type` (one-off vs series) controls
 *collapsing* — a weekly class must never emit 52 cards. `prominence`
 (featured/listed/quiet/background) controls *placement* and is set by a
@@ -815,7 +829,7 @@ its secret, which Stripe shows only at creation. Prices go to Stripe inline
 Stripe account. Tests replace `sponsors.payments`; the webhook signature is
 checked for real.
 
-**The email sponsor and the timeline ad are sold by the week, Monday to
+**The email sponsor and the front page ad are sold by the week, Monday to
 Sunday.** For the email that is deliberately not a sending date: the day is a
 setting, and moving it must not strand a paid booking. `newsletter_sponsor`
 finds the order for the run's own `send_date`, not today, because a batch lost
@@ -853,6 +867,25 @@ it was paid. The estimate (`sponsors/traffic.py`) is this site's own front-page
 count, kept daily in `FrontPageDay` whether or not anything is for sale and on
 the same terms as a sponsor's results. It is rounded down, partial days are
 left out, and under a week of history gives no figure at all.
+
+**Giving a placement away is a first-class path.** An order whose price is zero,
+through a promo code (`SponsorCode`) or a price set to 0, skips Stripe entirely
+(`services._submit_free`): no card, no hold, and it lapses only once its dates
+have gone. It is reviewed, labelled and limited like a paid one. While something
+is free for everyone, one person holds one at a time. What a code takes off is
+worked out only in `sponsors/pricing.py`, and its uses are counted from the
+orders, so a rejected or withdrawn order gives its use back. A code that stops
+working between the page and the button is an error, never the full price. The
+invitation link (`/sponsor/?code=…`) keeps the code in the session. When a week
+has no ad, `services.house_ad` puts one line where it would be, inviting
+advertisers; it is uncounted, never labelled "Sponsored", and never shown on a
+filtered page, because someone searching is there for an event. The approval
+mail and My events offer a promotion to the person whose event it is.
+
+**Buyer-facing copy describes what happens when things go right.** "You only pay
+when your ad is approved", not "if we approve it", and "you'll be charged", not
+"you'll pay", because the card is already held. Keep the pages short: the first
+one asks what they want to promote, the form asks only for what readers will see.
 
 **`/healthz` must not touch the database.** A database that hangs rather than
 refusing would otherwise fail the container healthcheck, and Docker would
