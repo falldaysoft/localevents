@@ -3,7 +3,6 @@ from allauth.account.models import EmailAddress
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
-from allauth.socialaccount.internal.flows.email_authentication import wipe_password
 from allauth.socialaccount.models import SocialApp
 from allauth.socialaccount.providers.base import AuthProcess
 from django.contrib import messages
@@ -73,7 +72,7 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         address = next((e for e in sociallogin.email_addresses if e.email), None)
         if sociallogin.is_existing:
             if not sociallogin.account.pk and address is not None:
-                self._settle_address(request, sociallogin.user, address.email)
+                self._settle_address(sociallogin.user, address.email)
             return
         if address is None or not address.verified:
             self._back_to_sign_in(
@@ -89,18 +88,18 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
                 "your password, then connect Google from your account page.",
             )
 
-    def _settle_address(self, request, user, email):
+    def _settle_address(self, user, email):
         """Google has just proved an address the account may never have.
 
         If it was unconfirmed, whoever made the account could be anybody, so
-        their password and passkeys go before the owner is let in. This has to
-        come before the address is marked verified, which is what allauth's own
-        wipe checks.
+        their password and passkeys go before the owner is let in.
         """
         address = EmailAddress.objects.filter(user=user, email__iexact=email).first()
         if address is not None and address.verified:
             return
-        wipe_password(request, user, email)
+        # Changing the password also ends every session opened with the old one.
+        user.set_unusable_password()
+        user.save(update_fields=["password"])
         Authenticator.objects.filter(user=user).delete()
         if address is None:
             address = EmailAddress(user=user, email=email.lower())
