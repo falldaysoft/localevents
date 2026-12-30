@@ -1,11 +1,11 @@
-{% autoescape off %}Your sponsorship on {{ site_name }} has finished: {{ order.description }}, {{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }}. Thank you for supporting the site.
+{% load humanize %}{% autoescape off %}Your sponsorship on {{ site_name }} has finished: {{ order.description }}, {% if issue_date %}{{ issue_date|date:"j M Y" }}{% else %}{{ order.starts_on|date:"j M" }} to {{ order.ends_on|date:"j M Y" }}{% endif %}. Thank you for supporting the site.
 
 Here is how it did{% if order.measured_from %} (counted from {{ order.measured_from|date:"j M" }}){% endif %}:
 
-{% if order.product != "newsletter" %}Times shown on the site: {{ results.views }}
-{% endif %}{% if order.product != "timeline_ad" %}Weekly emails sent with it: {{ results.emails }}
-{% endif %}Clicks: {{ results.clicks }}
-{% if results.interested is not None %}Readers who starred the event: {{ results.interested }}
+{% if order.product != "newsletter" %}Times shown on the site: {{ results.views|intcomma:False }}
+{% endif %}{% if order.product != "timeline_ad" %}Weekly emails sent with it: {{ results.emails|intcomma:False }}
+{% endif %}Clicks: {{ results.clicks|intcomma:False }}
+{% if results.interested is not None %}Readers who starred the event: {{ results.interested|intcomma:False }}
 {% endif %}
 Day by day, and how it's counted: {{ order_url }}
 All your sponsorships: {{ orders_url }}

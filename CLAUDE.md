@@ -844,6 +844,15 @@ and moderators. `place_ads` puts ads on the front page's first page, never on an
 empty one and never under "Hide commercial". An ad has no event to unpublish, so
 `services.stop` is the only way to take one down.
 
+**An ad can be changed until it is decided, and Approve covers only the version
+that was read.** `services.revise` lets the buyer or a moderator fix the words,
+link or picture of an order awaiting review; the week and price are what the
+card is held for, so they stay. The approve form posts the order's
+`content_key`, checked inside the claim, or a buyer could swap a harmless ad for
+another between the page and the button. Each change leaves an audit row. A
+reason for rejecting is optional; for stopping something already running it is
+not.
+
 **A sponsor's numbers may be too low, never too high.** `sponsors/results.py`
 counts full page loads (HTMX refetches are one reader typing), clicks through
 `/sponsor/go/` once per reader per hour, and emails from
@@ -882,6 +891,24 @@ has no ad, `services.house_ad` puts one line where it would be, inviting
 advertisers; it is uncounted, never labelled "Sponsored", and never shown on a
 filtered page, because someone searching is there for an event. The approval
 mail and My events offer a promotion to the person whose event it is.
+
+**One advertiser cannot buy up the calendar.** `services.at_limit` allows
+`SponsorConfig.max_bookings` of each product booked or running per buyer, checked
+where the price is set, under a lock on the buyer's row. Open checkouts are not
+counted, since backing out of Stripe would then lock an honest buyer out; the
+review page says when a buyer is over. `services.occupancy` is the moderators'
+view of how full the calendar is. It counts free placements but reports them
+apart, and the warning past `BUSY_ABOVE` only suggests looking at the price: no
+price moves by itself.
+
+**Signing in is a step on the way, never a wall.** The pages that start a
+purchase are not `login_required`: signed out, `sponsors.views._start` says what
+is about to be made, its price and the next open week, then asks for an account.
+The confirmation email's link carries `next` (`AccountAdapter`), so it works
+from another device, and `ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION` signs in the
+browser that signed up and no other. A saved draft is reopened rather than
+replaced, and starting a promotion again closes the payment page that was left
+open, which would otherwise still be payable and still hold a promo code.
 
 **Buyer-facing copy describes what happens when things go right.** "You only pay
 when your ad is approved", not "if we approve it", and "you'll be charged", not

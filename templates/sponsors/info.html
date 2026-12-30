@@ -12,11 +12,13 @@
             </p>
         {% endif %}
 
+        {% if has_orders %}<p class="mt-3 text-sm"><a href="{% url 'sponsor_orders' %}" class="underline">Your sponsorships and results</a></p>{% endif %}
+
         <div class="card mt-6 flex gap-4">
             {% include "sponsors/_mini.html" with kind="event" %}
             <div class="min-w-0 space-y-2">
                 <h2 class="text-lg font-semibold">An event</h2>
-                <p class="text-sm text-slate-600">At the top of the listings and in the weekly email, for up to {{ config.promote_max_days }} days.{% if front_page_week is not None %} Seen about {{ front_page_week|intcomma }} times a week.{% endif %}</p>
+                <p class="text-sm text-slate-600">At the top of the listings{% if WEEKLY_EMAIL_ON %} and in the weekly email{% endif %}, for up to {{ config.promote_max_days }} days.{% if front_page_week is not None %} Seen about {{ front_page_week|intcomma:False }} times a week.{% endif %}</p>
                 <p class="font-semibold">{% include "sponsors/_price.html" with quote=event_quote %}</p>
                 <a href="{% url 'sponsor_pick_event' %}" class="btn-primary inline-block">Pick your event</a>
             </div>
@@ -27,9 +29,16 @@
                 {% include "sponsors/_mini.html" with kind="ad" %}
                 <div class="min-w-0 space-y-2">
                     <h2 class="text-lg font-semibold">My business, on the front page</h2>
-                    <p class="text-sm text-slate-600">Your picture and a link, among the listings.{% if ad_estimate.views is not None %} Seen about {{ ad_estimate.views|intcomma }} times a week.{% endif %}</p>
+                    <p class="text-sm text-slate-600">Your picture and a link, among the listings.{% if ad_estimate.views is not None %} Seen about {{ ad_estimate.views|intcomma:False }} times a week.{% endif %}</p>
                     <p class="font-semibold">{% include "sponsors/_price.html" with quote=ad_quote per="a week" %}</p>
-                    <a href="{% url 'sponsor_ad' %}" class="btn-primary inline-block">Make your ad</a>
+                    {% if ad_draft %}
+                        <a href="{% url 'sponsor_draft_edit' ad_draft.pk %}" class="btn-primary inline-block">Carry on with your ad</a>
+                    {% elif ad_next %}
+                        <p class="text-sm text-slate-600">Next open week: {{ ad_next.monday|date:"D j M" }}</p>
+                        <a href="{% url 'sponsor_ad' %}" class="btn-primary inline-block">Make your ad</a>
+                    {% else %}
+                        <p class="text-sm text-slate-600">Booked up right now. A new week opens every Monday.</p>
+                    {% endif %}
                 </div>
             </div>
         {% endif %}
@@ -39,15 +48,22 @@
                 {% include "sponsors/_mini.html" with kind="email" %}
                 <div class="min-w-0 space-y-2">
                     <h2 class="text-lg font-semibold">My business, in the weekly email</h2>
-                    <p class="text-sm text-slate-600">The only sponsor in that week's email.{% if newsletter_estimate.emails is not None %} Goes to about {{ newsletter_estimate.emails|intcomma }} reader{{ newsletter_estimate.emails|pluralize }}.{% endif %}</p>
+                    <p class="text-sm text-slate-600">The only sponsor in that week's email.{% if newsletter_estimate.emails is not None %} Goes to about {{ newsletter_estimate.emails|intcomma:False }} reader{{ newsletter_estimate.emails|pluralize }}.{% endif %}</p>
                     <p class="font-semibold">{% include "sponsors/_price.html" with quote=newsletter_quote per="an issue" %}</p>
-                    <a href="{% url 'sponsor_newsletter' %}" class="btn-primary inline-block">Write your message</a>
+                    {% if newsletter_draft %}
+                        <a href="{% url 'sponsor_draft_edit' newsletter_draft.pk %}" class="btn-primary inline-block">Carry on with your message</a>
+                    {% elif newsletter_next %}
+                        <p class="text-sm text-slate-600">Next open issue: {{ newsletter_next.issue_date|date:"D j M" }}</p>
+                        <a href="{% url 'sponsor_newsletter' %}" class="btn-primary inline-block">Write your message</a>
+                    {% else %}
+                        <p class="text-sm text-slate-600">Booked up right now. A new issue opens every week.</p>
+                    {% endif %}
                 </div>
             </div>
         {% endif %}
 
         <p class="mt-6 text-sm text-slate-600">
-            See how it looks before you book.{% if not event_quote.is_free or not ad_quote.is_free %} You only pay when your ad is approved.{% endif %}
+            See how it looks before you book.{% if any_paid %} You only pay when your ad is approved.{% endif %}
             <a href="{% url 'sponsor_terms' %}" class="underline">Sponsor terms</a>
         </p>
         <div class="mt-3">{% include "sponsors/_code.html" with quote=code_box %}</div>

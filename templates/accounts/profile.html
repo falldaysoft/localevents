@@ -191,6 +191,23 @@
                 </div>
                 <a href="{% url 'my_events' %}" class="btn-secondary shrink-0">View</a>
             </li>
+            {% if user.sponsor_orders.exists %}
+                <li class="flex items-center justify-between gap-4 py-3">
+                    <div>
+                        <p class="font-medium">Sponsorships</p>
+                        <p class="mt-0.5 text-slate-500">Your ads and promoted events, and how they did.</p>
+                    </div>
+                    <a href="{% url 'sponsor_orders' %}" class="btn-secondary shrink-0">View</a>
+                </li>
+            {% elif SPONSORS_ON %}
+                <li class="flex items-center justify-between gap-4 py-3">
+                    <div>
+                        <p class="font-medium">Sponsorships</p>
+                        <p class="mt-0.5 text-slate-500">Promote an event, or your business.</p>
+                    </div>
+                    <a href="{% url 'sponsor_info' %}" class="btn-secondary shrink-0">Advertise</a>
+                </li>
+            {% endif %}
             {% if user.is_moderator %}
                 <li class="flex items-center justify-between gap-4 py-3">
                     <div>

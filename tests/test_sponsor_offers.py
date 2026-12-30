@@ -276,3 +276,18 @@ def test_the_admin_makes_a_link_to_send(client, moderator, config):  # noqa: F81
     assert "/sponsor/?code=FIRSTWEEK" in page
     assert client.get(reverse("admin:sponsors_sponsorcode_changelist")).status_code == 200
     assert client.get(reverse("admin:sponsors_sponsorcode_add")).status_code == 200
+
+
+def test_thousands_are_written_with_a_comma():
+    """Django's Canadian English groups them with a space: "1 100"."""
+    from django.template.loader import render_to_string
+
+    figures = {"views": 1100, "emails": 2300, "clicks": 1400}
+    pages = [
+        render_to_string("sponsors/_estimate.html", {"estimate": figures}),
+        render_to_string("sponsors/_figures.html", {"figures": figures, "product": "promote_event"}),
+        render_to_string("sponsors/info.html", {"front_page_week": 1100, "config": SponsorConfig(promote_max_days=14)}),
+    ]
+    for page in pages:
+        assert "1,100" in page
+        assert "1\xa0100" not in page

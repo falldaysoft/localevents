@@ -372,12 +372,12 @@ def test_results_are_there_at_any_time_and_only_for_their_owner(
     SponsorStat.objects.create(order=running, day=running.starts_on, surface="site", views=300, clicks=7)
     reader.force_login(buyer)
     page = reader.get(reverse("sponsor_order", args=[ad.pk])).content.decode()
-    assert "Results so far" in page and "1204" in page and "31" in page
+    assert "Results so far" in page and "1,204" in page and "31" in page
     summary = reader.get(reverse("sponsor_orders"))
     assert summary.context["total"].views == 1504
     assert summary.context["total"].clicks == 38
     text = summary.content.decode()
-    assert "1504" in text and "1204" in text and "300" in text
+    assert "1,504" in text and "1,204" in text and "300" in text
 
     reader.force_login(django_user_model.objects.create_user("x", "x@example.com", "pw"))
     assert reader.get(reverse("sponsor_order", args=[ad.pk])).status_code == 404

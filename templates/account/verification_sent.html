@@ -1,0 +1,11 @@
+{% extends "account/base_entrance.html" %}
+
+{# allauth's page, saying what happens next: the link carries on to wherever they were going. #}
+
+{% block head_title %}Check your email{% endblock head_title %}
+
+{% block content %}
+    <h1>Check your email</h1>
+    <p>We've sent you a link. Open it to confirm your address, and you'll carry on from where you were.</p>
+    <p>Nothing yet? Look in your spam folder, or write to <a href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>.</p>
+{% endblock content %}

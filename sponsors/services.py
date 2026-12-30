@@ -13,6 +13,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 import stripe
+from django.contrib.auth import get_user_model
 from django.db import DatabaseError, transaction
 from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
@@ -108,8 +109,7 @@ def may_promote(event, user):
 
 NOT_YOURS = (
     "Only the person who listed it, or the account that runs its organiser, "
-    "can promote an event. If that is you under another account, or you'd "
-    "like to sponsor it anyway, contact the editor."
+    "can promote an event. Is that you, under another account?"
 )
 
 
@@ -288,6 +288,51 @@ def week_calendar(product, config=None, now=None):
     return weeks[: config.weeks_ahead]
 
 
+# Past this share of the calendar, moderators are nudged to look at the price.
+BUSY_ABOVE = 50
+
+
+def occupancy(config=None, now=None):
+    """How much of what is on sale is taken, for the moderators' page.
+
+    Weekly products count spots over the weeks a buyer could choose from.
+    Promotions are any run of days, so theirs counts a spot on each day over
+    the same stretch. Free placements are counted, since they fill a spot, and
+    reported apart, since a week given away says little about the price.
+    """
+    config = config or SponsorConfig.load()
+    today = timezone.localdate(now)
+    rows = []
+    for product in (Product.PROMOTE_EVENT, Product.NEWSLETTER, Product.TIMELINE_AD):
+        if not config.sells(product):
+            continue
+        orders = SponsorOrder.objects.holding_a_slot().filter(product=product, ends_on__gte=today)
+        if product == Product.PROMOTE_EVENT:
+            slots = config.promote_daily_slots
+            days = [today + timedelta(days=n) for n in range(config.weeks_ahead * 7)]
+            found = list(orders.values_list("starts_on", "ends_on", "amount"))
+            taken = [[a for first, last, a in found if first <= day <= last] for day in days]
+        else:
+            slots = config.weekly_slots(product)
+            weeks = [w["monday"] for w in week_calendar(product, config, now)]
+            found = list(orders.values_list("starts_on", "amount"))
+            taken = [[a for first, a in found if first == monday] for monday in weeks]
+        total = slots * len(taken)
+        booked = sum(min(len(amounts), slots) for amounts in taken)
+        rows.append({
+            "product": product,
+            "label": product.label,
+            "price": config.price_of(product),
+            "weekly": product != Product.PROMOTE_EVENT,
+            "booked": booked,
+            "total": total,
+            "free": sum(1 for amounts in taken for a in amounts if not a),
+            "percent": round(100 * booked / total) if total else 0,
+            "busy": booked * 100 > total * BUSY_ABOVE,
+        })
+    return rows
+
+
 def _issue_gone(monday):
     """Has the email for this week been sent, or its day passed?"""
     from digest.models import DigestRun
@@ -334,22 +379,70 @@ def house_ad(product):
 # ---------------------------------------------------------------------------
 
 
+def bookings(buyer, product):
+    """One buyer's placements of a kind that are booked, waiting or running."""
+    return SponsorOrder.objects.holding_a_slot().filter(
+        buyer=buyer, product=product, ends_on__gte=timezone.localdate()
+    )
+
+
+def at_limit(buyer, product, config=None):
+    """Why this buyer cannot book another of these yet, or "".
+
+    Without it one advertiser could take every week on the calendar, at a
+    price set before anybody knew what the space was worth.
+    """
+    config = config or SponsorConfig.load()
+    ends = sorted(bookings(buyer, product).values_list("ends_on", flat=True))
+    if len(ends) < config.max_bookings:
+        return ""
+    after = ends[len(ends) - config.max_bookings]
+    noun = {Product.NEWSLETTER: "weekly email", Product.TIMELINE_AD: "front page ad"}.get(
+        product, "event promotion"
+    )
+    return (
+        f"You have {len(ends)} {noun}{'' if len(ends) == 1 else 's'} booked. "
+        f"You can book your next one after {after:%-d %B}."
+    )
+
+
+def free_limit(buyer, product, quote):
+    """Why this buyer cannot have another free one yet, or "".
+
+    While something is free for everyone, one each at a time, or the first
+    person along could book every week there is. A code has its own limits.
+    """
+    if quote.is_free and quote.code is None and bookings(buyer, product).filter(
+        amount=0, code=None
+    ).exists():
+        return "You already have a free one booked. You can book the next when it has run."
+    return ""
+
+
+def next_open_week(product, config=None):
+    """The first week a buyer could have, or None when all are taken."""
+    return next((w for w in week_calendar(product, config) if not w["full"]), None)
+
+
+def current_draft(buyer, product):
+    if not getattr(buyer, "is_authenticated", False):
+        return None
+    return _drafts(buyer, product).order_by("-pk").first()
+
+
 def _price(order, config, code):
     """Put the price on an order, inside the transaction that saves it."""
+    # One booking at a time per buyer, so two tabs cannot both be the last.
+    get_user_model().objects.select_for_update().filter(pk=order.buyer_id).first()
+    limit = at_limit(order.buyer, order.product, config)
+    if limit:
+        raise SponsorError(limit)
     quote = pricing.claim(order.product, config, order.buyer, code)
     order.list_price, order.amount, order.code = quote.list_price, quote.amount, quote.code
     order.currency = config.currency
     order.livemode = not config.test_mode
-    if quote.is_free and quote.code is None and SponsorOrder.objects.holding_a_slot().filter(
-        buyer=order.buyer, product=order.product, amount=0, code=None,
-        ends_on__gte=timezone.localdate(),
-    ).exists():
-        # While something is free for everyone, one each at a time, or the
-        # first person along could book every week there is. A code has its
-        # own limits.
-        raise SponsorError(
-            "You already have a free one booked. You can book the next when it has run."
-        )
+    if limit := free_limit(order.buyer, order.product, quote):
+        raise SponsorError(limit)
 
 
 def _submit_free(order):
@@ -375,6 +468,13 @@ def start_promotion(event, buyer, starts_on, note="", now=None, code=""):
     if not may_promote(event, buyer):
         raise SponsorError(NOT_YOURS)
     first, last = promote_window(event, starts_on, config, now)
+    # Starting again closes the payment page they backed out of. Left open it
+    # could still be paid, and it would go on holding their code. If they did
+    # pay, it comes back as a booking, which the next check catches.
+    for left in SponsorOrder.objects.filter(
+        event=event, buyer=buyer, product=Product.PROMOTE_EVENT, status=Status.CHECKOUT
+    ):
+        _withdraw_checkout(left)
     if _same_event_booked(event, first, last):
         raise SponsorError(
             "This event already has a promotion booked or awaiting review on "
@@ -483,6 +583,44 @@ def checkout_draft(order, buyer, code=""):
         order.created_at = timezone.now()
         order.save()
     return _open_checkout(order, config, on_failure=Status.DRAFT)
+
+
+def may_revise(order, user):
+    """An ad's words and picture can be put right until it is decided."""
+    return (
+        order.is_weekly
+        and order.status == Status.AWAITING_REVIEW
+        and (order.buyer_id == user.pk or user.is_moderator)
+    )
+
+
+def revise(order, editor, creative, *, image=None):
+    """Change what an ad awaiting review says, by its buyer or a moderator.
+
+    Only the content: the week and the price are what the card is being held
+    for. Stripe is not involved, so the hold and its deadline carry on.
+    """
+    with transaction.atomic():
+        order = _locked(order.pk)
+        if not may_revise(order, editor):
+            raise SponsorError("This can't be changed any more.")
+        changed = [name for name, value in creative.items() if getattr(order, name) != value]
+        for name in changed:
+            setattr(order, name, creative[name])
+        if image is not None:
+            SponsorImage.objects.update_or_create(order=order, defaults={
+                "data": image.data, "content_type": "image/webp", "checksum": image.checksum,
+            })
+            changed.append("picture")
+        if changed:
+            order.save()
+            labels = {"link_url": "link", "body": "text"}
+            ModerationAction.record(
+                editor, "sponsor_revised",
+                detail=f"{order}: changed "
+                + ", ".join(labels.get(n, n) for n in changed if n != "image_alt"),
+            )
+    return order
 
 
 def discard_draft(order, buyer):
@@ -714,7 +852,7 @@ def finish(order):
         elif outcome == Status.REJECTED:
             ModerationAction.record(
                 actor, "sponsor_rejected", event=order.event,
-                detail=f"{order}: {order.decision_note}",
+                detail=f"{order}: {order.decision_note or 'no reason given'}",
             )
             _mail_buyer(order, "rejected")
         elif outcome == Status.WITHDRAWN:
@@ -812,13 +950,20 @@ def _check_week(o):
 # ---------------------------------------------------------------------------
 
 
-def approve(order, moderator, note=""):
-    """Charge the held card and start the run."""
+def approve(order, moderator, note="", seen=None):
+    """Charge the held card and start the run.
+
+    `seen` is the `content_key` of the version the moderator was looking at.
+    The buyer can change an ad until it is decided, so without it a harmless
+    ad could be swapped for another between the page and the button.
+    """
     _check_can_charge(moderator)
 
     def check(o):
         if o.status != Status.AWAITING_REVIEW:
             raise SponsorError(f"This order is {o.get_status_display().lower()}, not awaiting review.")
+        if seen is not None and seen != o.content_key:
+            raise SponsorError("This was changed after you opened it. Have another look, then approve it.")
         _check_stripe(o)
         # One approval at a time: without this, two moderators approving at
         # once each count the other as still waiting, and both capture past
@@ -875,11 +1020,14 @@ def approve(order, moderator, note=""):
     return _finish_quietly(order)
 
 
-def reject(order, moderator, reason):
-    """Release the hold and tell the buyer why."""
+def reject(order, moderator, reason=""):
+    """Release the hold and tell the buyer, with a reason if one was given.
+
+    Optional because an ad sent in bad faith is not owed an explanation, and
+    one is an invitation to argue. They still hear that nothing was charged.
+    """
     _check_can_charge(moderator)
-    if not reason.strip():
-        raise SponsorError("Say why, briefly. The buyer gets this with the news.")
+    reason = reason.strip()
 
     def check(o):
         if o.status != Status.AWAITING_REVIEW:

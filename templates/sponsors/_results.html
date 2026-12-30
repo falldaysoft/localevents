@@ -1,11 +1,11 @@
-<section class="card mt-4 text-sm" id="results">
+{% load humanize %}<section class="card mt-4 text-sm" id="results">
     <h2 class="text-base font-semibold">{% if order.is_running %}Results so far{% else %}Results{% endif %}</h2>
     {% if order.measured_from and order.measured_from > order.ends_on %}
         <p class="mt-2 text-slate-600">This ran before the site began counting results.</p>
     {% else %}
         <div class="mt-3">{% include "sponsors/_figures.html" with figures=results product=order.product %}</div>
         {% if results.email_clicks and results.site_clicks %}
-            <p class="mt-3 text-slate-600">{{ results.site_clicks }} click{{ results.site_clicks|pluralize }} on the site, {{ results.email_clicks }} from the weekly email.</p>
+            <p class="mt-3 text-slate-600">{{ results.site_clicks|intcomma:False }} click{{ results.site_clicks|pluralize }} on the site, {{ results.email_clicks|intcomma:False }} from the weekly email.</p>
         {% endif %}
         {% if order.measured_from %}
             <p class="mt-3 text-slate-600">Counted from {{ order.measured_from|date:"j M Y" }}; it was already running by then.</p>
@@ -17,7 +17,7 @@
                 </thead>
                 <tbody>
                     {% for row in results.days %}
-                        <tr class="border-t border-slate-200"><th scope="row" class="py-1 font-normal">{{ row.day|date:"D j M" }}</th>{% if order.product != "newsletter" %}<td class="py-1 text-right">{{ row.views }}</td>{% endif %}{% if order.product != "timeline_ad" %}<td class="py-1 text-right">{{ row.emails }}</td>{% endif %}<td class="py-1 text-right">{{ row.clicks }}</td></tr>
+                        <tr class="border-t border-slate-200"><th scope="row" class="py-1 font-normal">{{ row.day|date:"D j M" }}</th>{% if order.product != "newsletter" %}<td class="py-1 text-right">{{ row.views|intcomma:False }}</td>{% endif %}{% if order.product != "timeline_ad" %}<td class="py-1 text-right">{{ row.emails|intcomma:False }}</td>{% endif %}<td class="py-1 text-right">{{ row.clicks|intcomma:False }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>

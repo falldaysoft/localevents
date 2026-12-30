@@ -13,7 +13,7 @@
 
         <div class="card mt-6 space-y-2 text-sm">
             {% if order.status == "checkout" %}
-                <p>{% if order.is_weekly %}Your {{ order.noun }} is saved. Go back to it to finish paying.{% else %}Finish paying to send this in, or start again from the event.{% endif %}</p>
+                <p>{% if order.is_weekly %}Your {{ order.noun }} is saved. Go back to it to finish paying.{% else %}Your promotion hasn't been sent in yet. Go back to it to finish paying.{% endif %}</p>
             {% elif order.status == "awaiting_review" %}
                 <p>Thanks! We're reviewing your {{ order.noun }}. {% if order.is_free %}We'll email you when it's approved.{% else %}You'll be charged {{ order.total|default:order.amount|money:order.currency }} when it's approved, and we'll email you.{% endif %}</p>
             {% elif order.status == "processing" %}
@@ -40,20 +40,24 @@
 
         {% if results %}{% include "sponsors/_results.html" %}
         {% elif order.status == "approved" %}
-            <p class="mt-4 text-sm text-slate-600">Results will appear here from {{ order.starts_on|date:"D j M" }}.</p>
+            <p class="mt-4 text-sm text-slate-600">Results will appear here from {{ order.results_from|date:"D j M" }}.</p>
         {% endif %}
         {% if order.is_weekly %}{% include "sponsors/_creative.html" %}{% endif %}
+        {% if order.is_weekly and order.status == "awaiting_review" and order.buyer_id == user.pk %}
+            <p class="mt-3"><a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary">Change something</a></p>
+        {% endif %}
 
         <dl class="card mt-4 grid grid-cols-3 gap-y-2 text-sm">
             {% if order.event %}
                 <dt class="text-slate-500">Event</dt>
                 <dd class="col-span-2">{% if order.event.status == "published" %}<a href="{% url 'event_detail' order.event.slug %}" class="underline">{{ order.event.title }}</a>{% else %}{{ order.event.title }}{% endif %}</dd>
             {% endif %}
-            <dt class="text-slate-500">Runs</dt>
-            <dd class="col-span-2">{{ order.starts_on|date:"D j M" }} – {{ order.ends_on|date:"D j M Y" }}</dd>
             {% if issue_date and order.status != "stopped" %}
-                <dt class="text-slate-500">Issue</dt>
+                <dt class="text-slate-500">Weekly email</dt>
                 <dd class="col-span-2">{{ issue_date|date:"D j M Y" }}</dd>
+            {% else %}
+                <dt class="text-slate-500">Runs</dt>
+                <dd class="col-span-2">{{ order.starts_on|date:"D j M" }} – {{ order.ends_on|date:"D j M Y" }}</dd>
             {% endif %}
             <dt class="text-slate-500">Price</dt>
             <dd class="col-span-2">{% if order.is_free %}Free{% else %}{{ order.amount|money:order.currency }}{% if order.tax_amount %} + {{ order.tax_amount|money:order.currency }} tax{% endif %}{% endif %}{% if order.code %} <span class="text-slate-500">with code {{ order.code }}</span>{% endif %}</dd>
@@ -69,6 +73,9 @@
                 <button type="submit" class="btn-primary">Go back to it</button>
             </form>
         {% endif %}{% endif %}
+        {% if order.status == "checkout" and not order.is_weekly and order.event and order.buyer_id == user.pk %}
+            <p class="mt-4"><a href="{% url 'sponsor_promote' order.event.slug %}?starts_on={{ order.starts_on|date:'Y-m-d' }}" class="btn-primary inline-block">Go back to it</a></p>
+        {% endif %}
         {% if order.status == "awaiting_review" or order.status == "checkout" %}
             {% if order.buyer_id == user.pk %}
                 <details class="mt-8 text-sm text-slate-600">

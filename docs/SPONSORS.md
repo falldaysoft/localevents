@@ -13,7 +13,8 @@ design is in `CLAUDE.md`.
 | Front page ad | A picture, a headline and a link among the front page's listings, Monday to Sunday | ads per week |
 
 All three are marked "Sponsored", and a moderator approves every one. The card
-is only *held* at checkout. Approving charges it; rejecting releases it.
+is only *held* at checkout. Approving charges it; rejecting releases it. A
+reason for rejecting is optional.
 
 ## Setting up Stripe
 
@@ -84,12 +85,27 @@ it: no card is asked for, and it goes straight to the review queue.
 | A giveaway for the first 20 people | 20 | 1 |
 
 A request that is turned down or withdrawn gives its use back.
+The limit of two booked at once applies to free ones too, so a third credit can
+be used once one of the first two has run.
 
 A week with no ad booked shows one line, "Your business here", among the
 listings, and an email with no sponsor has a similar line at its foot. Untick
 **invite advertisers into empty spots** to turn both off.
 
+## Raising the price
+
+An advertiser can have two of each kind booked or running at once (*bookings per
+advertiser* in Sponsorship settings), and can book again when one finishes.
+**Moderate → Sponsors** shows every moderator how much of the booking calendar
+is taken, and says so when it passes half. A new price applies to new bookings;
+anything already sent in keeps the price it was booked at, so the length of the
+calendar (*weeks on the booking calendar*) is how long an old price can last.
+
 ## Who decides
+
+An ad or email message can be changed until it is decided, by its buyer or by
+any moderator, without touching the payment. If it changes while you have it
+open, Approve asks you to look again.
 
 Every moderator sees the queue. Approving and rejecting move money, so they
 need the permission *Can approve and charge, or reject, sponsorships*.

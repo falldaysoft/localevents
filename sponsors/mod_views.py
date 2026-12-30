@@ -11,7 +11,7 @@ from moderation.permissions import moderator_required
 
 from . import results, services
 from .forms import DecisionForm
-from .models import SponsorOrder
+from .models import SponsorConfig, SponsorOrder
 
 Status = SponsorOrder.Status
 
@@ -49,6 +49,7 @@ def queue(request):
     if view not in VIEWS:
         view = "review"
     today = timezone.localdate()
+    config = SponsorConfig.load()
     orders = VIEWS[view][1](
         SponsorOrder.objects.select_related("event", "buyer", "decided_by"), today
     )
@@ -58,6 +59,8 @@ def queue(request):
         views=[(key, label) for key, (label, _f) in VIEWS.items()],
         orders=orders,
         today=today,
+        occupancy=services.occupancy(config),
+        config=config,
     ))
 
 
@@ -93,6 +96,9 @@ def detail(request, pk):
         results=results.for_order(order) if order.has_results else None,
         form=DecisionForm(),
         can_decide=request.user.has_perm(services.APPROVE_PERMISSION),
+        buyer_bookings=services.bookings(order.buyer, order.product).count(),
+        max_bookings=SponsorConfig.load().max_bookings,
+        may_revise=services.may_revise(order, request.user),
         buyer_relation=services.buyer_relation(order.event, order.buyer),
     ))
 
@@ -104,14 +110,19 @@ def approve(request, pk):
     form = DecisionForm(request.POST)
     note = form.cleaned_data["note"] if form.is_valid() else ""
     try:
-        order = services.approve(order, request.user, note=note)
+        order = services.approve(
+            order, request.user, note=note, seen=request.POST.get("seen", "")
+        )
     except services.SponsorError as exc:
         messages.error(request, str(exc))
         return redirect("mod_sponsor", pk=pk)
     if order.status == Status.PROCESSING:
         messages.warning(request, UNFINISHED)
         return redirect("mod_sponsor", pk=pk)
-    messages.success(request, "Approved and charged. The buyer has been told.")
+    messages.success(request, (
+        "Approved. The buyer has been told." if order.is_free
+        else "Approved and charged. The buyer has been told."
+    ))
     return redirect("mod_sponsors")
 
 
@@ -129,7 +140,10 @@ def reject(request, pk):
     if order.status == Status.PROCESSING:
         messages.warning(request, UNFINISHED)
         return redirect("mod_sponsor", pk=pk)
-    messages.success(request, "Rejected. The hold is released and the buyer has been told.")
+    messages.success(request, (
+        "Rejected. The buyer has been told." if order.is_free
+        else "Rejected. The hold is released and the buyer has been told."
+    ))
     return redirect("mod_sponsors")
 
 

@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% load humanize %}
 
 {% block title %}Your sponsorships — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
     <div class="mx-auto max-w-2xl">
-        <h1 class="text-3xl font-semibold tracking-tight">Your sponsorships</h1>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h1 class="text-3xl font-semibold tracking-tight">Your sponsorships</h1>
+            {% if orders and SPONSORS_ON %}<a href="{% url 'sponsor_info' %}" class="btn-primary">Book another</a>{% endif %}
+        </div>
         {% if ran %}
             <section class="card mt-6">
                 <h2 class="text-base font-semibold">All together</h2>
@@ -18,12 +22,12 @@
                     <li class="card flex flex-wrap items-baseline justify-between gap-3">
                         <div>
                             <a href="{% url 'sponsor_order' order.pk %}" class="font-medium hover:underline">{{ order.description }}</a>
-                            <p class="mt-0.5 text-sm text-slate-500">{{ order.starts_on|date:"D j M" }} – {{ order.ends_on|date:"D j M Y" }}</p>
+                            <p class="mt-0.5 text-sm text-slate-500">{% if order.issue_date %}Weekly email, {{ order.issue_date|date:"D j M Y" }}{% else %}{{ order.starts_on|date:"D j M" }} – {{ order.ends_on|date:"D j M Y" }}{% endif %}</p>
                             {% if order.results and order.measured_from and order.measured_from > order.ends_on %}
                                 <p class="mt-1 text-sm text-slate-500">Ran before results were counted</p>
                             {% elif order.results %}
                                 <p class="mt-1 text-sm">
-                                    {% if order.product != "newsletter" %}Shown {{ order.results.views }} time{{ order.results.views|pluralize }} &middot; {% endif %}{% if order.product != "timeline_ad" %}{{ order.results.emails }} email{{ order.results.emails|pluralize }} &middot; {% endif %}{{ order.results.clicks }} click{{ order.results.clicks|pluralize }}
+                                    {% if order.product != "newsletter" %}Shown {{ order.results.views|intcomma:False }} time{{ order.results.views|pluralize }} &middot; {% endif %}{% if order.product != "timeline_ad" %}{{ order.results.emails|intcomma:False }} email{{ order.results.emails|pluralize }} &middot; {% endif %}{{ order.results.clicks|intcomma:False }} click{{ order.results.clicks|pluralize }}
                                 </p>
                             {% endif %}
                         </div>

@@ -1,10 +1,10 @@
-{# The headline figures for one placement or a sum of several, from sponsors.results. #}
+{% load humanize %}{# The headline figures for one placement or a sum of several, from sponsors.results. #}
 <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-    {% if product != "newsletter" %}<div><dt class="text-xs text-slate-500">Times shown</dt><dd class="text-2xl font-semibold">{{ figures.views }}</dd></div>{% endif %}
-    {% if product != "timeline_ad" %}<div><dt class="text-xs text-slate-500">Emails sent</dt><dd class="text-2xl font-semibold">{{ figures.emails }}</dd></div>{% endif %}
-    <div><dt class="text-xs text-slate-500">Clicks</dt><dd class="text-2xl font-semibold">{{ figures.clicks }}</dd></div>
+    {% if product != "newsletter" %}<div><dt class="text-xs text-slate-500">Times shown</dt><dd class="text-2xl font-semibold">{{ figures.views|intcomma:False }}</dd></div>{% endif %}
+    {% if product != "timeline_ad" %}<div><dt class="text-xs text-slate-500">Emails sent</dt><dd class="text-2xl font-semibold">{{ figures.emails|intcomma:False }}</dd></div>{% endif %}
+    <div><dt class="text-xs text-slate-500">Clicks</dt><dd class="text-2xl font-semibold">{{ figures.clicks|intcomma:False }}</dd></div>
     {% if figures.interested is not None %}
-        <div><dt class="text-xs text-slate-500">Starred it</dt><dd class="text-2xl font-semibold">{{ figures.interested }}</dd></div>
+        <div><dt class="text-xs text-slate-500">Starred it</dt><dd class="text-2xl font-semibold">{{ figures.interested|intcomma:False }}</dd></div>
     {% elif figures.rate is not None %}
         <div><dt class="text-xs text-slate-500">Click rate</dt><dd class="text-2xl font-semibold">{{ figures.rate }}%</dd></div>
     {% endif %}

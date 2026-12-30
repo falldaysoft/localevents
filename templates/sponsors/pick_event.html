@@ -6,6 +6,11 @@
 {% block content %}
     <div class="mx-auto max-w-xl">
         <h1 class="text-3xl font-semibold tracking-tight">Pick your event</h1>
+        {% if waiting %}
+            <div class="card mt-6 text-sm text-slate-600">
+                {% for event in waiting %}<p><strong>{{ event.title }}</strong> is being reviewed. You can promote it once it's listed.</p>{% endfor %}
+            </div>
+        {% endif %}
         {% if events %}
             <ul class="mt-6 space-y-3">
                 {% for event in events %}
@@ -16,7 +21,7 @@
                 {% endfor %}
             </ul>
             <p class="mt-4 text-sm"><a href="{% url 'submit' %}" class="underline">Add a new one</a></p>
-        {% else %}
+        {% elif not waiting %}
             <div class="card mt-6 space-y-3 text-slate-600">
                 <p>Add your event first. It's free, and you can promote it once it's listed.</p>
                 <a href="{% url 'submit' %}" class="btn-primary inline-block">Add an event</a>

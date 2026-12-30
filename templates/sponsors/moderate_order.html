@@ -38,6 +38,10 @@
             <dt class="text-slate-500">Buyer</dt>
             <dd class="col-span-2">{{ order.buyer.display_name }} &lt;{{ order.buyer.email }}&gt;
                 {% if not order.is_weekly %}<span class="block text-slate-500">{% if buyer_relation %}{{ buyer_relation|capfirst }}{% else %}Not linked to this event{% endif %}</span>{% endif %}</dd>
+            {% if order.status == "awaiting_review" and buyer_bookings > max_bookings %}
+                <dt class="text-slate-500">Bookings</dt>
+                <dd class="col-span-2 text-amber-700">{{ buyer_bookings }} of these at once; the limit is {{ max_bookings }}.</dd>
+            {% endif %}
             <dt class="text-slate-500">Amount</dt>
             <dd class="col-span-2">{{ order.amount }} {{ order.currency|upper }}{% if order.tax_amount %} + {{ order.tax_amount }} tax = {{ order.total }}{% endif %}</dd>
             {% if order.code or order.list_price and order.list_price != order.amount %}
@@ -92,14 +96,15 @@
                 {% endif %}
                 <form method="post" action="{% url 'mod_sponsor_approve' order.pk %}" class="card space-y-3">
                     {% csrf_token %}
+                    <input type="hidden" name="seen" value="{{ order.content_key }}">
                     <label class="block text-sm font-medium" for="approve-note">Note to the buyer (optional)</label>
                     <textarea id="approve-note" name="note" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
                     <button type="submit" class="btn-primary w-full">{% if order.is_free %}Approve{% else %}Approve and charge{% endif %}</button>
                 </form>
                 <form method="post" action="{% url 'mod_sponsor_reject' order.pk %}" class="card space-y-3">
                     {% csrf_token %}
-                    <label class="block text-sm font-medium" for="reject-note">Why not (sent to the buyer)</label>
-                    <textarea id="reject-note" name="note" rows="3" required class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
+                    <label class="block text-sm font-medium" for="reject-note">Why not (optional, sent to the buyer)</label>
+                    <textarea id="reject-note" name="note" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
                     <button type="submit" class="btn-secondary w-full">{% if order.is_free %}Reject{% else %}Reject and release the hold{% endif %}</button>
                 </form>
             {% endif %}
@@ -119,5 +124,6 @@
     </div>
 
     {% if order.is_weekly %}{% include "sponsors/_creative.html" %}{% endif %}
+    {% if may_revise %}<p class="mt-3"><a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary">Edit this {{ order.noun }}</a></p>{% endif %}
     {% if results %}{% include "sponsors/_results.html" %}{% endif %}
 {% endblock %}

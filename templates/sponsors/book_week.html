@@ -1,13 +1,19 @@
 {% extends "base.html" %}
 
-{% block title %}{% if is_ad %}Make your ad{% else %}Write your message{% endif %} — {{ SITE_NAME }}{% endblock %}
+{% block title %}{% if revising %}{% if own %}Change your {{ order.noun }}{% else %}Edit this {{ order.noun }}{% endif %}{% elif is_ad %}Make your ad{% else %}Write your message{% endif %} — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
     <div class="mx-auto max-w-xl">
-        <h1 class="text-3xl font-semibold tracking-tight">{% if is_ad %}Make your ad{% else %}Write your message{% endif %}</h1>
+        <h1 class="text-3xl font-semibold tracking-tight">{% if revising %}{% if own %}Change your {{ order.noun }}{% else %}Edit this {{ order.noun }}{% endif %}{% elif is_ad %}Make your ad{% else %}Write your message{% endif %}</h1>
+        {% if revising %}
+            <p class="mt-2 text-slate-600">{% if own %}The week and price stay the same.{% else %}{{ order.buyer.display_name }} sees your version on their order page.{% endif %}</p>
+        {% else %}
         <p class="mt-2 font-semibold">{% if is_ad %}{% include "sponsors/_price.html" with per="for a week on the front page" %}{% else %}{% include "sponsors/_price.html" with per="for one weekly email" %}{% endif %}</p>
+        {% endif %}
 
-        {% if not any_free %}
+        {% if limit %}
+            <div class="card mt-6 text-slate-600">{{ limit }} <a href="{% url 'sponsor_orders' %}" class="underline">See your sponsorships</a></div>
+        {% elif not any_free %}
             <div class="card mt-6 text-slate-600">Every {% if is_ad %}week{% else %}issue{% endif %} is booked right now. A new one opens up each week.</div>
         {% else %}
         <form method="post" enctype="multipart/form-data" class="card mt-6 space-y-4">
@@ -24,17 +30,19 @@
             {% include "submissions/_field.html" with field=form.body %}
             {% include "submissions/_field.html" with field=form.link_url %}
 
+            {% if not revising %}
             <div>
                 <label for="week" class="block text-sm font-medium">{% if is_ad %}Week{% else %}Issue{% endif %}</label>
-                <select id="week" name="week" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2">
+                <select id="week" name="week" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
                     {% for week in weeks %}{% with value=week.monday|date:"Y-m-d" %}
                         <option value="{{ value }}" {% if week.full %}disabled{% elif value == chosen %}selected{% endif %}>{% if is_ad %}{{ week.monday|date:"D j M" }} to {{ week.sunday|date:"D j M" }}{% else %}{{ week.issue_date|date:"D j M Y" }}{% endif %}{% if week.full %} (taken){% endif %}</option>
                     {% endwith %}{% endfor %}
                 </select>
                 {% if form.week.errors %}<p class="mt-1 text-sm text-red-700">{{ form.week.errors.0 }}</p>{% endif %}
             </div>
+            {% endif %}
 
-            <button type="submit" class="btn-primary w-full">See how it looks</button>
+            <button type="submit" class="btn-primary w-full">{% if revising %}Save changes{% else %}See how it looks{% endif %}</button>
         </form>
         {% endif %}
     </div>

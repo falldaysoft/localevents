@@ -2,12 +2,12 @@
 <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
     <p class="font-medium">Estimated traffic</p>
     {% if estimate.views is not None %}
-        <p class="mt-1">The front page opened with it about <strong>{{ estimate.views|intcomma }}</strong> time{{ estimate.views|pluralize }}{% if per_week %} in the week{% else %} over the run{% endif %}.</p>
+        <p class="mt-1">The front page opened with it about <strong>{{ estimate.views|intcomma:False }}</strong> time{{ estimate.views|pluralize }}{% if per_week %} in the week{% else %} over the run{% endif %}.</p>
     {% elif not email_only %}
         <p class="mt-1">We haven't been counting front page visits long enough to estimate them yet.</p>
     {% endif %}
     {% if estimate.emails is not None %}
-        <p class="mt-1">About <strong>{{ estimate.emails|intcomma }}</strong> weekly email{{ estimate.emails|pluralize }} sent with it.</p>
+        <p class="mt-1">About <strong>{{ estimate.emails|intcomma:False }}</strong> weekly email{{ estimate.emails|pluralize }} sent with it.</p>
     {% elif email_only %}
         <p class="mt-1">The weekly email has no readers to estimate from yet.</p>
     {% endif %}

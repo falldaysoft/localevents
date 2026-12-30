@@ -42,15 +42,15 @@ def _url(path):
 
 
 def _context(order):
-    from . import results, services
+    from . import results, traffic
     from .models import SponsorConfig
 
     return {
         "sponsor_url": _url(reverse("sponsor_info")) if SponsorConfig.load().on_sale else "",
         "results": results.for_order(order) if order.has_results else None,
-        "issue_date": (
-            services.issue_date(order.starts_on)
-            if order.product == SponsorOrder.Product.NEWSLETTER else None
+        "issue_date": order.issue_date,
+        "in_email": bool(
+            order.event and traffic.issues_with(order.event, order.starts_on, order.ends_on)
         ),
         "orders_url": _url(reverse("sponsor_orders")),
         "order": order,

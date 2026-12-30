@@ -7,12 +7,17 @@
     <div class="mx-auto max-w-xl">
         <p class="text-sm text-slate-500"><a href="{% url 'event_detail' event.slug %}" class="underline">{{ event.title }}</a></p>
         <h1 class="mt-1 text-3xl font-semibold tracking-tight">Promote this event</h1>
-        {% if not not_yours %}<p class="mt-2 text-slate-600">At the top of the listings and in the weekly email, for up to {{ config.promote_max_days }} days.</p>{% endif %}
+        {% if not not_yours %}<p class="mt-2 text-slate-600">At the top of the listings for up to {{ config.promote_max_days }} days.</p>{% endif %}
 
         {% if not_yours %}
-            <div class="card mt-6 text-sm text-slate-600">{{ not_yours }}</div>
+            <div class="card mt-6 space-y-2 text-sm text-slate-600">
+                <p>{{ not_yours }} <a href="mailto:{{ CONTACT_EMAIL }}" class="underline">Write to us</a>.</p>
+                {% if sells_weekly %}<p>Have a business to promote? <a href="{% url 'sponsor_info' %}" class="underline">Advertise it here</a>.</p>{% endif %}
+            </div>
         {% elif not last_day %}
             <div class="card mt-6 text-sm text-slate-600">This event is over. Add the next one, and you can promote it.</div>
+        {% elif limit %}
+            <div class="card mt-6 text-sm text-slate-600">{{ limit }} <a href="{% url 'sponsor_orders' %}" class="underline">See your sponsorships</a></div>
         {% else %}
             <form method="post" class="card mt-6 space-y-4">
                 {% csrf_token %}
@@ -25,8 +30,9 @@
                 <div id="run" class="space-y-4">
                 {% if window %}
                     <p class="text-sm text-slate-600">
-                        Runs <strong>{{ window.0|date:"D j M" }}</strong> to <strong>{{ window.1|date:"D j M Y" }}</strong>.
+                        Runs <strong>{{ window.0|date:"D j M" }}</strong> to <strong>{{ window.1|date:"D j M Y" }}</strong>{% if in_email %}, and in the weekly email{% endif %}.
                     </p>
+                    {% if full_days %}<p class="text-sm font-medium text-amber-700">Spots are taken on {% for day in full_days %}{{ day|date:"D j M" }}{% if not forloop.last %}, {% endif %}{% endfor %}. Try another start date.</p>{% endif %}
                 {% else %}
                     <p class="text-sm text-slate-600">Choose a day from today to {{ last_day|date:"D j M Y" }}.</p>
                 {% endif %}
@@ -38,10 +44,10 @@
                 {% include "sponsors/_agree.html" with noun="promotion" %}
                 <button type="submit" class="btn-primary w-full">{% if quote.is_free %}Send it in{% else %}Continue to payment{% endif %}</button>
             </form>
-            <div class="mt-4">{% include "sponsors/_code.html" %}</div>
+            <div class="mt-4" id="code">{% include "sponsors/_code.html" %}</div>
         {% endif %}
     </div>
-    {% if last_day and not not_yours %}
+    {% if last_day and not not_yours and not limit %}
         <section class="mt-10">
             <h2 class="text-xl font-semibold tracking-tight">How it will look</h2>
             <p class="mb-4 mt-1 text-sm text-slate-600">Today's front page with your event promoted.</p>

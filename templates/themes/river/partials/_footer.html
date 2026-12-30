@@ -11,7 +11,7 @@
             <a href="{% url 'venue_list' %}">Venues</a>
             <a href="{% url 'category_list' %}">Categories</a>
             {% if WEEKLY_EMAIL_ON %}<a href="{% url 'digest_signup' %}">Weekly email</a>{% endif %}
-            {% if SPONSORS_ON %}<a href="{% url 'sponsor_info' %}">Sponsor</a>{% endif %}
+            {% if SPONSORS_ON %}<a href="{% url 'sponsor_info' %}">Advertise</a>{% endif %}
             {% for page in FOOTER_PAGES %}
                 <a href="{{ page.get_absolute_url }}">{{ page.title }}</a>
             {% endfor %}

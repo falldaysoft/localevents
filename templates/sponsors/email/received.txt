@@ -4,7 +4,7 @@
 
 {% if issue_date %}Weekly email: {{ issue_date|date:"D j M Y" }}{% else %}Runs: {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}{% endif %}
 
-See it, or withdraw it: {{ order_url }}
+See it{% if order.is_weekly %}, change it,{% endif %} or withdraw it: {{ order_url }}
 
 — {{ site_name }}
 {% endautoescape %}

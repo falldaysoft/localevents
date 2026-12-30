@@ -94,31 +94,68 @@ def sponsor_info(request):
     if request.GET.get("code") and (problem := _remember_code(request, request.GET["code"])):
         messages.error(request, problem)
     Product = SponsorOrder.Product
-    code = pricing.find(request.session.get(CODE_KEY, ""))
+    quotes = {p: _quote(request, p, config) for p in Product if config.sells(p)}
+    # Applied only if it takes something off a price on this page.
+    code = next((q.code for q in quotes.values() if q.code), None)
+    problem = "" if code else next((q.problem for q in quotes.values() if q.problem), "")
     return render(request, "sponsors/info.html", {
         "config": config,
-        "code": code if code and code.is_live else None,
-        "code_box": {"code": code if code and code.is_live else None},
-        "event_quote": _quote(request, Product.PROMOTE_EVENT, config),
-        "newsletter_quote": _quote(request, Product.NEWSLETTER, config),
-        "ad_quote": _quote(request, Product.TIMELINE_AD, config),
-        "sells_newsletter": config.sells(Product.NEWSLETTER),
-        "sells_ads": config.sells(Product.TIMELINE_AD),
+        "code": code,
+        "code_box": {"code": code, "problem": problem},
+        "any_paid": any(not q.is_free for q in quotes.values()),
+        "event_quote": quotes.get(Product.PROMOTE_EVENT),
+        "newsletter_quote": quotes.get(Product.NEWSLETTER),
+        "ad_quote": quotes.get(Product.TIMELINE_AD),
+        "sells_newsletter": Product.NEWSLETTER in quotes,
+        "sells_ads": Product.TIMELINE_AD in quotes,
+        "newsletter_next": services.next_open_week(Product.NEWSLETTER, config),
+        "ad_next": services.next_open_week(Product.TIMELINE_AD, config),
+        "newsletter_draft": services.current_draft(request.user, Product.NEWSLETTER),
+        "ad_draft": services.current_draft(request.user, Product.TIMELINE_AD),
+        "has_orders": (
+            request.user.is_authenticated and request.user.sponsor_orders.exists()
+        ),
         "front_page_week": traffic.front_page_week(),
         "newsletter_estimate": traffic.for_newsletter(),
         "ad_estimate": traffic.for_ad(),
     })
 
 
-@login_required
+def _start(request, product, event=None):
+    """The first step for someone signed out, in place of a bare sign-in form.
+
+    It says what they are about to make and why an account comes first, and
+    both ways on lead back to the page they asked for.
+    """
+    config = SponsorConfig.load()
+    weekly = product != SponsorOrder.Product.PROMOTE_EVENT
+    return render(request, "sponsors/start.html", {
+        "config": config,
+        "event": event,
+        "is_ad": product == SponsorOrder.Product.TIMELINE_AD,
+        "weekly": weekly,
+        "noun": SponsorOrder(product=product).noun,
+        "quote": _quote(request, product, config),
+        "next_week": services.next_open_week(product, config) if weekly else None,
+        "onward": request.path,
+    })
+
+
 def pick_event(request):
     """Which of your events? Straight on when there is only one."""
     if not SponsorConfig.load().on_sale:
         raise Http404
+    if not request.user.is_authenticated:
+        return _start(request, SponsorOrder.Product.PROMOTE_EVENT)
     events = list(services.promotable_events(request.user)[:50])
     if len(events) == 1:
         return redirect("sponsor_promote", slug=events[0].slug)
-    return render(request, "sponsors/pick_event.html", {"events": events})
+    return render(request, "sponsors/pick_event.html", {
+        "events": events,
+        "waiting": Event.objects.filter(
+            submitted_by=request.user, status=Event.Status.PENDING
+        )[:5],
+    })
 
 
 def terms(request):
@@ -137,6 +174,12 @@ def _book_week(request, product, order=None):
     config = SponsorConfig.load()
     if not config.sells(product):
         raise Http404
+    if not request.user.is_authenticated:
+        return _start(request, product)
+    if order is None and request.method == "GET":
+        if saved := services.current_draft(request.user, product):
+            # Carry on with it: starting a new one would throw it away.
+            return redirect("sponsor_draft_edit", pk=saved.pk)
     is_ad = product == SponsorOrder.Product.TIMELINE_AD
     initial, kwargs = {}, {}
     if order is not None:
@@ -165,12 +208,15 @@ def _book_week(request, product, order=None):
     chosen = str(form["week"].value() or "")
     if chosen not in free:
         chosen = free[0] if free else ""
+    quote = _quote(request, product, config)
     return render(request, "sponsors/book_week.html", {
         "config": config,
         "form": form,
         "weeks": weeks,
         "any_free": bool(free),
-        "quote": _quote(request, product, config),
+        "limit": services.at_limit(request.user, product, config)
+        or services.free_limit(request.user, product, quote),
+        "quote": quote,
         "is_ad": is_ad,
         "chosen": chosen,
         "order": order,
@@ -179,12 +225,10 @@ def _book_week(request, product, order=None):
     })
 
 
-@login_required
 def book_newsletter(request):
     return _book_week(request, SponsorOrder.Product.NEWSLETTER)
 
 
-@login_required
 def book_ad(request):
     return _book_week(request, SponsorOrder.Product.TIMELINE_AD)
 
@@ -197,8 +241,39 @@ def _draft(request, pk):
 
 @login_required
 def draft_edit(request, pk):
-    order = _draft(request, pk)
-    return _book_week(request, order.product, order=order)
+    order = _own_order(request, pk)
+    if order.status == SponsorOrder.Status.DRAFT:
+        return _book_week(request, order.product, order=order)
+    return _revise(request, order)
+
+
+def _revise(request, order):
+    """Put right an ad that is waiting for review, by its buyer or a moderator."""
+    own = order.buyer_id == request.user.pk
+    back = redirect("sponsor_order" if own else "mod_sponsor", pk=order.pk)
+    if not services.may_revise(order, request.user):
+        messages.info(request, "This can't be changed any more.")
+        return back
+    is_ad = order.product == SponsorOrder.Product.TIMELINE_AD
+    form = (AdForm if is_ad else WeeklyForm)(
+        request.POST or None, request.FILES or None,
+        initial={"headline": order.headline, "body": order.body, "link_url": order.link_url},
+        booked=True, **({"has_image": True} if is_ad else {}),
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.revise(
+                order, request.user, form.creative(), image=form.cleaned_data.get("image")
+            )
+        except services.SponsorError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "Saved.")
+        return back
+    return render(request, "sponsors/book_week.html", {
+        "form": form, "order": order, "is_ad": is_ad, "has_image": is_ad,
+        "revising": True, "own": own, "any_free": True,
+    })
 
 
 @login_required
@@ -347,21 +422,24 @@ def _listing_url(order):
     return ""
 
 
-@login_required
 def promote(request, slug):
     config = SponsorConfig.load()
     if not config.on_sale:
         raise Http404
     event = get_object_or_404(Event, slug=slug, status=Event.Status.PUBLISHED)
+    if not request.user.is_authenticated:
+        return _start(request, SponsorOrder.Product.PROMOTE_EVENT, event)
     if not services.may_promote(event, request.user):
         return render(request, "sponsors/promote.html", {
             "config": config, "event": event, "not_yours": services.NOT_YOURS,
+            "sells_weekly": config.sells(SponsorOrder.Product.TIMELINE_AD)
+            or config.sells(SponsorOrder.Product.NEWSLETTER),
         }, status=403)
     today = timezone.localdate()
     last_day = services.last_upcoming_day(event)
 
     if request.method == "POST":
-        form = PromoteForm(request.POST)
+        form = PromoteForm(request.POST, first=today, last=last_day)
         if form.is_valid():
             try:
                 _order, url = _take_code(request, lambda code: services.start_promotion(
@@ -375,7 +453,7 @@ def promote(request, slug):
                 return _see_other(url)
     else:
         chosen = parse_day(request.GET.get("starts_on"))
-        form = PromoteForm(initial={
+        form = PromoteForm(first=today, last=last_day, initial={
             "starts_on": chosen or _suggested_start(event, today, last_day, config)
         })
 
@@ -389,14 +467,20 @@ def promote(request, slug):
             window = services.promote_window(event, first, config)
         except services.SponsorError:
             pass
+    quote = _quote(request, SponsorOrder.Product.PROMOTE_EVENT, config)
 
     return render(request, "sponsors/promote.html", {
         "config": config,
         "event": event,
         "form": form,
         "last_day": last_day,
-        "quote": _quote(request, SponsorOrder.Product.PROMOTE_EVENT, config),
+        "limit": services.at_limit(request.user, SponsorOrder.Product.PROMOTE_EVENT, config)
+        or services.free_limit(request.user, SponsorOrder.Product.PROMOTE_EVENT, quote),
+        "quote": quote,
         "window": window,
+        "in_email": bool(window and traffic.issues_with(event, *window)),
+        "full_days": services.full_days(*window, config) if window else [],
+        "code_next": f"{request.path}?starts_on={first.isoformat()}" if first else request.path,
         "estimate": traffic.for_promotion(event, *window) if window else None,
         "frame_url": reverse("sponsor_promote_frame", args=[event.slug]),
         # Order 0 stands in for the one that does not exist yet.
@@ -461,10 +545,7 @@ def order_detail(request, pk):
     return render(request, "sponsors/order.html", {
         "order": order,
         "results": results.for_order(order) if order.has_results else None,
-        "issue_date": (
-            services.issue_date(order.starts_on)
-            if order.product == SponsorOrder.Product.NEWSLETTER else None
-        ),
+        "issue_date": order.issue_date,
     })
 
 

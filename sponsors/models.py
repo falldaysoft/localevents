@@ -11,6 +11,8 @@ longer than that lapses on Stripe's side and cannot be approved, which is
 why the queue shows each order's deadline and housekeeping warns before it.
 """
 
+import hashlib
+import json
 import secrets
 from datetime import timedelta
 from decimal import Decimal
@@ -127,6 +129,12 @@ class SponsorConfig(SingletonModel):
         default=8, validators=[MinValueValidator(1), MaxValueValidator(26)],
         verbose_name="weeks on the booking calendar",
         help_text="How far ahead the weekly email and front page ads can be booked.",
+    )
+    max_bookings = models.PositiveSmallIntegerField(
+        default=2, validators=[MinValueValidator(1)],
+        verbose_name="bookings per advertiser",
+        help_text="How many of each kind one advertiser can have booked or running at a "
+        "time. Leaves room for others, and for a new price to take effect.",
     )
     house_ads = models.BooleanField(
         default=True, verbose_name="invite advertisers into empty spots",
@@ -425,9 +433,22 @@ class SponsorOrder(models.Model):
         return self.starts_on <= timezone.localdate()
 
     @property
+    def issue_date(self):
+        """The day the sponsored email is due out; None for anything else."""
+        from .services import issue_date
+
+        return issue_date(self.starts_on) if self.is_newsletter else None
+
+    @property
+    def results_from(self):
+        """An email's week starts on Monday, but there is nothing to count
+        until it is sent, and a table of zeros reads as a failure."""
+        return self.issue_date or self.starts_on
+
+    @property
     def has_results(self):
         """Did this ever run? Only then is there anything to report."""
-        return self.has_started and self.status in (
+        return self.results_from <= timezone.localdate() and self.status in (
             self.Status.APPROVED, self.Status.STOPPED, self.Status.REFUNDED,
         )
 
@@ -439,6 +460,20 @@ class SponsorOrder(models.Model):
     def link_host(self):
         """The bare domain, so a reader sees where a link goes before pressing."""
         return (urlsplit(self.link_url).hostname or "").removeprefix("www.")
+
+    @property
+    def content_key(self):
+        """Changes whenever what readers would see does.
+
+        Sent with the Approve button, so that what gets approved is what the
+        moderator read. Empty for a promotion: its listing was moderated
+        already and the buyer cannot change it here.
+        """
+        if not self.is_weekly:
+            return ""
+        picture = SponsorImage.objects.filter(order=self).values_list("checksum", flat=True).first()
+        parts = [self.headline, self.body, self.link_url, picture or ""]
+        return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
 
     @property
     def image_url(self):

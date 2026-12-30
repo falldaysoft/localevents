@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}{% if event %}Promote “{{ event.title }}”{% elif not weekly %}Promote your event{% elif is_ad %}Make your ad{% else %}Write your message{% endif %} — {{ SITE_NAME }}{% endblock %}
+
+{% block head %}
+    <style type="text/tailwindcss">
+        .google-sign-in button { @apply btn-secondary flex w-full items-center justify-center gap-2; }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-md">
+        <h1 class="text-3xl font-semibold tracking-tight">{% if event %}Promote “{{ event.title }}”{% elif not weekly %}Promote your event{% elif is_ad %}Make your ad{% else %}Write your message{% endif %}</h1>
+        <p class="mt-2 font-semibold">{% if is_ad %}{% include "sponsors/_price.html" with per="for a week on the front page" %}{% elif weekly %}{% include "sponsors/_price.html" with per="for one weekly email" %}{% else %}{% include "sponsors/_price.html" %}{% endif %}</p>
+        {% if weekly and not next_week %}
+            <div class="card mt-6 text-slate-600">Every {% if is_ad %}week{% else %}issue{% endif %} is booked right now. A new one opens up each week.</div>
+        {% else %}
+            {% if next_week %}<p class="mt-1 text-sm text-slate-600">{% if is_ad %}Next open week: {{ next_week.monday|date:"D j M" }}{% else %}Next open issue: {{ next_week.issue_date|date:"D j M" }}{% endif %}</p>{% endif %}
+            <ol class="mt-6 list-decimal space-y-1 pl-5 text-slate-700">
+                <li>{% if event %}Choose your dates{% elif not weekly %}Pick your event and dates{% elif is_ad %}Add a picture and a few words{% else %}Write a few words{% endif %}</li>
+                <li>See exactly how it will look</li>
+                <li>Send it in{% if not quote.is_free %}. You only pay when it's approved{% endif %}</li>
+            </ol>
+            <div class="card mt-6 space-y-3">
+                {% if event %}
+                    <p class="text-slate-600">Sign in with the account that listed this event.</p>
+                    <a href="{% url 'account_login' %}?next={{ onward|urlencode:'' }}" class="btn-primary block w-full text-center">Sign in</a>
+                    {% include "socialaccount/snippets/login.html" with redirect_field_value=onward %}
+                {% else %}
+                    <p class="text-slate-600">First, a free account, so we can save your {{ noun }} and email you when it's approved.</p>
+                    <a href="{% url 'account_signup' %}?next={{ onward|urlencode:'' }}" class="btn-primary block w-full text-center">Create an account</a>
+                    {% include "socialaccount/snippets/login.html" with redirect_field_value=onward %}
+                    <p class="text-center text-sm text-slate-600">Have an account? <a href="{% url 'account_login' %}?next={{ onward|urlencode:'' }}" class="underline">Sign in</a></p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+{% endblock %}

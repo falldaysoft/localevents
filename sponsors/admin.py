@@ -122,7 +122,7 @@ class SponsorConfigAdmin(SingletonAdmin):
         ("Front page ad", {
             "fields": ("ad_enabled", "ad_price", "ad_weekly_slots"),
         }),
-        ("Booking and terms", {"fields": ("weeks_ahead", "house_ads", "terms_page")}),
+        ("Booking and terms", {"fields": ("weeks_ahead", "max_bookings", "house_ads", "terms_page")}),
     )
 
     @admin.display(description="Status")

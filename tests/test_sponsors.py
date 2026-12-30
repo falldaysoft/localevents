@@ -34,7 +34,7 @@ WEBHOOK_SECRET = "whsec_test_secret"
 # Required on the admin form alongside whatever a test is about.
 WEEKLY_FIELDS = {
     "newsletter_price": "50.00", "ad_price": "40.00", "ad_weekly_slots": 1,
-    "weeks_ahead": 8,
+    "weeks_ahead": 8, "max_bookings": 2,
 }
 
 
@@ -501,11 +501,9 @@ def test_approval_charges_the_card_records_it_and_tells_the_buyer(
     assert "Enjoy!" in mail.outbox[0].body
 
 
-def test_rejection_releases_the_hold_and_needs_a_reason(
+def test_rejection_releases_the_hold_and_passes_on_the_reason(
     client, held_order, moderator, stripe_calls, django_capture_on_commit_callbacks
 ):
-    with pytest.raises(services.SponsorError):
-        services.reject(held_order, moderator, "  ")
     client.force_login(moderator)
     with django_capture_on_commit_callbacks(execute=True):
         client.post(reverse("mod_sponsor_reject", args=[held_order.pk]), {"note": "Not a fit."})
@@ -515,6 +513,22 @@ def test_rejection_releases_the_hold_and_needs_a_reason(
     assert not any(call[0] == "capture" for call in stripe_calls)
     assert "Not a fit." in mail.outbox[0].body
     assert "Nothing was charged" in mail.outbox[0].body
+
+
+def test_a_reason_for_turning_one_down_is_optional(
+    client, held_order, moderator, stripe_calls, django_capture_on_commit_callbacks
+):
+    client.force_login(moderator)
+    page = client.get(reverse("mod_sponsor", args=[held_order.pk])).content.decode()
+    assert "Why not (optional" in page
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(reverse("mod_sponsor_reject", args=[held_order.pk]), {"note": "  "})
+    held_order.refresh_from_db()
+    assert held_order.status == Status.REJECTED and held_order.decision_note == ""
+    assert ("release", held_order.stripe_payment_intent_id) in stripe_calls
+    body = mail.outbox[0].body
+    assert "Nothing was charged" in body and "\n\n\n" not in body
+    assert "no reason given" in ModerationAction.objects.get(action="sponsor_rejected").detail
 
 
 def test_an_event_taken_down_since_cannot_be_approved(held_order, moderator, stripe_calls):

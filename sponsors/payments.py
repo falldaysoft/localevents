@@ -93,6 +93,10 @@ def create_checkout(order, config=None):
             "metadata": {"sponsor_order": str(order.pk), "site": settings.SITE_BASE_URL},
         },
         "metadata": {"sponsor_order": str(order.pk), "site": settings.SITE_BASE_URL},
+        # Stripe's own button says "Pay", at the moment people hesitate.
+        "custom_text": {"submit": {"message": (
+            f"Your card is held now and charged when your {order.noun} is approved."
+        )}},
         "client_reference_id": str(order.pk),
         "customer_email": order.buyer.email,
         "success_url": absolute_url(reverse("sponsor_order_return", args=[order.pk]))

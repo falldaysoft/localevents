@@ -10,6 +10,7 @@ from django.contrib.auth import get_user_model
 from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.http import urlencode
 
 # The two login stages that exist only to make a passkey a *second* factor.
 # Named as strings because that is how allauth lists them.
@@ -40,6 +41,18 @@ class AccountAdapter(DefaultAccountAdapter):
 
     def get_login_stages(self) -> list[str]:
         return [s for s in super().get_login_stages() if s not in SECOND_FACTOR_STAGES]
+
+    def get_email_confirmation_url(self, request, emailconfirmation):
+        """Carry where they were going in the link itself.
+
+        The session remembers it too, but only in the browser they signed up
+        in, and plenty of people sign up on a laptop and open mail on a phone.
+        """
+        url = super().get_email_confirmation_url(request, emailconfirmation)
+        onward = request and (request.POST.get("next") or request.GET.get("next"))
+        if onward and self.is_safe_url(onward):
+            url += "?" + urlencode({"next": onward})
+        return url
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):

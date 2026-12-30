@@ -115,31 +115,37 @@ def for_promotion(event, first, last):
     An issue lists the seven days after it, so a promotion three weeks before
     a concert is not in that week's email and must not be sold as if it were.
     """
-    from core.models import SiteConfig
-
     average, days = _per_day("plain_views")
     length = (last - first).days + 1
     found = Estimate(
         views=None if average is None else round_down(average * length), basis_days=days
     )
-    config = SiteConfig.load()
-    readers = readers_per_issue() if config.digest_enabled else None
+    issues = issues_with(event, first, last)
+    readers = readers_per_issue() if issues else None
     if readers:
-        on = [
-            (timezone.localdate(o.start), timezone.localdate(o.end or o.start))
-            for o in event.upcoming_occurrences()
-        ]
-        issues = 0
-        day = first
-        while day <= last:
-            if day.weekday() == config.digest_weekday and any(
-                start < day + timedelta(days=7) and end >= day for start, end in on
-            ):
-                issues += 1
-            day += timedelta(days=1)
-        if issues:
-            found.emails = round_down(readers * issues)
+        found.emails = round_down(readers * issues)
     return found
+
+
+def issues_with(event, first, last):
+    """How many weekly emails will carry this event between two days."""
+    from core.models import SiteConfig
+
+    config = SiteConfig.load()
+    if not config.digest_enabled:
+        return 0
+    on = [
+        (timezone.localdate(o.start), timezone.localdate(o.end or o.start))
+        for o in event.upcoming_occurrences()
+    ]
+    issues, day = 0, first
+    while day <= last:
+        if day.weekday() == config.digest_weekday and any(
+            start < day + timedelta(days=7) and end >= day for start, end in on
+        ):
+            issues += 1
+        day += timedelta(days=1)
+    return issues
 
 
 def front_page_week():

@@ -13,9 +13,17 @@ class PromoteForm(forms.Form):
         widget=forms.DateInput(attrs={
             "type": "date", "class": INPUT, "hx-get": "", "hx-trigger": "change",
             "hx-target": "#run", "hx-select": "#run", "hx-swap": "outerHTML",
+            # The code box comes back to the date that was chosen.
+            "hx-select-oob": "#code",
         }),
     )
     agree = forms.BooleanField()
+
+    def __init__(self, *args, first=None, last=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, day in (("min", first), ("max", last)):
+            if day:
+                self.fields["starts_on"].widget.attrs[name] = day.isoformat()
 
 
 class WeeklyForm(forms.Form):
@@ -36,9 +44,19 @@ class WeeklyForm(forms.Form):
     )
     link_url = forms.URLField(
         label="Link", max_length=URL_MAX_LENGTH, assume_scheme="https",
-        widget=forms.URLInput(attrs={"class": INPUT, "placeholder": "https://"}),
+        # Not type="url": browsers refuse "yourshop.com" there, before the
+        # https:// can be filled in for them.
+        widget=forms.TextInput(attrs={
+            "class": INPUT, "placeholder": "yourshop.com", "inputmode": "url",
+            "autocapitalize": "none", "spellcheck": "false",
+        }),
         help_text="Where people go when they tap it.",
     )
+
+    def __init__(self, *args, booked=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if booked:
+            del self.fields["week"]  # Already held on their card.
 
     def clean_body(self):
         # One paragraph everywhere it appears; line breaks would survive in

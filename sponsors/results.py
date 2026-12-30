@@ -183,7 +183,7 @@ def for_order(order):
     if order.has_results:
         # Quiet days are shown as zeros: a gap would read as a fault. A late
         # click on last week's email can fall after the end, and is kept.
-        first = max(order.starts_on, order.measured_from or order.starts_on)
+        first = max(order.results_from, order.measured_from or order.results_from)
         last = min(order.ends_on, timezone.localdate())
         if order.status != SponsorOrder.Status.APPROVED:
             last = min(last, timezone.localdate(order.updated_at))

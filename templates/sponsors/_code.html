@@ -2,7 +2,7 @@
 {% if quote.code %}
     <form method="post" action="{% url 'sponsor_code' %}" class="flex flex-wrap items-center gap-2 text-sm text-slate-600">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.path }}">
+        <input type="hidden" name="next" value="{% if code_next %}{{ code_next }}{% else %}{{ request.path }}{% endif %}">
         <span>Code <strong>{{ quote.code.code }}</strong> applied.</span>
         <button type="submit" name="code" value="" class="underline">Remove</button>
     </form>
@@ -11,7 +11,7 @@
         <summary class="cursor-pointer underline">Have a code?</summary>
         <form method="post" action="{% url 'sponsor_code' %}" class="mt-2 flex gap-2">
             {% csrf_token %}
-            <input type="hidden" name="next" value="{{ request.path }}">
+            <input type="hidden" name="next" value="{% if code_next %}{{ code_next }}{% else %}{{ request.path }}{% endif %}">
             <input name="code" aria-label="Code" autocomplete="off" autocapitalize="characters" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-2">
             <button type="submit" class="btn-secondary">Apply</button>
         </form>

@@ -274,6 +274,10 @@ ACCOUNT_SIGNUP_FIELDS = ["email*", "username*", "password1*", "password2*"]
 ACCOUNT_FORMS = {"signup": "accounts.forms.SignupForm"}
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
 ACCOUNT_UNIQUE_EMAIL = True
+# Confirming in the browser that just signed up carries straight on, signed in,
+# to whatever they were doing. allauth only does this for the session that is
+# waiting on the confirmation; the link alone never signs anyone in.
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 # Tell someone their address is already registered, instead of allauth's
 # default of accepting the signup, quietly creating nothing, and mailing the
 # existing account about it. That default protects against using the signup

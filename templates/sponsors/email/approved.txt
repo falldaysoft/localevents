@@ -1,6 +1,6 @@
 {% load sponsor_money %}{% autoescape off %}Good news — your sponsorship of “{{ event.title|default:order.description }}” is approved.
 
-It runs from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}, marked "Sponsored" {% if order.product == "newsletter" %}in the weekly email due out on {{ issue_date|date:"D j M" }}{% elif order.product == "timeline_ad" %}among the listings on the front page{% else %}at the top of the listings and in the weekly email{% endif %}. {% if not order.is_free %}You've been charged {{ order.total|default:order.amount|money:order.currency }}; Stripe sends the receipt separately.{% endif %}
+{% if issue_date %}It's in the weekly email on {{ issue_date|date:"D j M Y" }}, marked "Sponsored"{% else %}It runs from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}, marked "Sponsored" {% if order.product == "timeline_ad" %}among the listings on the front page{% else %}at the top of the listings{% if in_email %} and in the weekly email{% endif %}{% endif %}{% endif %}. {% if not order.is_free %}You've been charged {{ order.total|default:order.amount|money:order.currency }}; Stripe sends the receipt separately.{% endif %}
 {% if order.decision_note %}
 A note from the editor:
 

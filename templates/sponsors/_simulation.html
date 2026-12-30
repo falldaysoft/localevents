@@ -6,7 +6,8 @@
     </figure>
     <figure>
         <figcaption class="mb-2 hidden text-sm font-medium sm:block">On a phone</figcaption>
-        <iframe src="{{ frame_url }}" title="How it looks on a phone" class="rounded-xl border border-slate-300 bg-white" style="width:375px;max-width:100%;height:520px"></iframe>
+        {# On a phone it is a picture: a frame that scrolls would catch the thumb on its way to the button. #}
+        <iframe src="{{ frame_url }}" title="How it looks on a phone" class="pointer-events-none sm:pointer-events-auto rounded-xl border border-slate-300 bg-white" style="width:375px;max-width:100%;height:520px"></iframe>
     </figure>
 </div>
 <script nonce="{{ csp_nonce }}">
