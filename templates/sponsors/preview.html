@@ -3,6 +3,7 @@
 {% block title %}Your {{ order.noun }} — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+    {% include "sponsors/_trial.html" %}
     <h1 class="text-3xl font-semibold tracking-tight">Here's your {{ order.noun }}</h1>
     <p class="mt-2 text-slate-600">
         {% if is_ad %}On the front page from {{ order.starts_on|date:"D j M" }} to {{ order.ends_on|date:"D j M Y" }}, among that week's events.
@@ -16,7 +17,7 @@
                 <form method="post" class="space-y-3">
                     {% csrf_token %}
                     {% include "sponsors/_agree.html" with noun=order.noun %}
-                    <button type="submit" class="btn-primary w-full">{% if quote.is_free %}Send it in{% else %}Continue to payment{% endif %}</button>
+                    <button type="submit" class="btn-primary w-full">{% if quote.is_free or config.trial %}Send it in{% else %}Continue to payment{% endif %}</button>
                 </form>
                 <a href="{% url 'sponsor_draft_edit' order.pk %}" class="btn-secondary block w-full text-center">Change something</a>
                 {% if not quote.is_free %}<p class="text-slate-500">You only pay when your {{ order.noun }} is approved.</p>{% endif %}

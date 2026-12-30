@@ -42,6 +42,16 @@ Leave **charge sales tax with Stripe Tax** off until Stripe Tax is set up with
 your registrations in the Stripe dashboard, or checkout fails. Whether you have
 to charge tax is a question for your accountant.
 
+### Let moderators try it first
+
+Tick **let moderators try it first** and leave **sponsorships on sale** off.
+Moderators then see "Advertise" and can book, approve and reject everything as
+it will work for advertisers. No card is asked for, any moderator may decide,
+and what is approved shows on the front page to moderators only, marked as such.
+It is never in the weekly email. Trials take no space on the calendar, so there
+is nothing to clear away before you open. The payment page is the one part this
+skips; test mode, below, covers it.
+
 ### Try it before going live
 
 With the test key in place, buy something with card `4242 4242 4242 4242`, any

@@ -49,7 +49,7 @@ def queue(request):
     if view not in VIEWS:
         view = "review"
     today = timezone.localdate()
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     orders = VIEWS[view][1](
         SponsorOrder.objects.select_related("event", "buyer", "decided_by"), today
     )
@@ -95,7 +95,7 @@ def detail(request, pk):
         ),
         results=results.for_order(order) if order.has_results else None,
         form=DecisionForm(),
-        can_decide=request.user.has_perm(services.APPROVE_PERMISSION),
+        can_decide=services.may_decide(order, request.user),
         buyer_bookings=services.bookings(order.buyer, order.product).count(),
         max_bookings=SponsorConfig.load().max_bookings,
         may_revise=services.may_revise(order, request.user),

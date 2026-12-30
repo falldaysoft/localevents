@@ -4,6 +4,7 @@
 {% block title %}Sponsorship — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+    {% include "sponsors/_trial.html" %}
     <div class="mx-auto max-w-xl">
         <p class="text-sm text-slate-500"><a href="{% url 'sponsor_orders' %}" class="underline">Your sponsorships and results</a></p>
         <div class="mt-1 flex flex-wrap items-baseline justify-between gap-3">

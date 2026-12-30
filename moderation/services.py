@@ -440,7 +440,7 @@ def annotated_events(moderator, now=None):
     sponsored_until = (
         SponsorOrder.objects.filter(
             event=OuterRef("pk"), status=SponsorOrder.Status.APPROVED,
-            ends_on__gte=timezone.localdate(now),
+            ends_on__gte=timezone.localdate(now), is_trial=False,
         )
         .order_by("-ends_on")
         .values("ends_on")[:1]

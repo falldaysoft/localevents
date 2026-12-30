@@ -104,7 +104,8 @@ def may_promote(event, user):
     well-meaning fan — puts the editor in the position of approving a
     placement the event's own people never asked for.
     """
-    return bool(buyer_relation(event, user))
+    # On trial nobody else sees it, so a moderator can use any event.
+    return bool(buyer_relation(event, user)) or SponsorConfig.load_for(user).trial
 
 
 NOT_YOURS = (
@@ -120,9 +121,11 @@ def promotable_events(user, now=None):
     coming = Occurrence.objects.filter(
         occurrence_overlaps(now or timezone.now()), event=OuterRef("pk"), is_cancelled=False
     ).order_by("start")
+    events = Event.objects.published()
+    if not SponsorConfig.load_for(user).trial:
+        events = events.filter(Q(submitted_by=user) | Q(organizer__owner=user))
     return (
-        Event.objects.published()
-        .filter(Q(submitted_by=user) | Q(organizer__owner=user))
+        events
         .annotate(next_day=Subquery(coming.values("start")[:1]))
         .filter(next_day__isnull=False)
         .order_by("next_day")
@@ -210,7 +213,7 @@ def _same_event_booked(event, first, last, exclude=None, approved_only=False):
     return orders.exists()
 
 
-def promoted_orders(now=None):
+def promoted_orders(now=None, trial=False):
     """{event id: order id} for approved promotions running today.
 
     The order id travels with the card so its views and clicks are counted
@@ -218,7 +221,7 @@ def promoted_orders(now=None):
     """
     day = timezone.localdate(now)
     return dict(
-        SponsorOrder.objects.running_on(day)
+        SponsorOrder.objects.running_on(day, trial)
         .filter(product=SponsorOrder.Product.PROMOTE_EVENT, event__isnull=False)
         .values_list("event_id", "pk")
     )
@@ -306,7 +309,9 @@ def occupancy(config=None, now=None):
     for product in (Product.PROMOTE_EVENT, Product.NEWSLETTER, Product.TIMELINE_AD):
         if not config.sells(product):
             continue
-        orders = SponsorOrder.objects.holding_a_slot().filter(product=product, ends_on__gte=today)
+        orders = SponsorOrder.objects.holding_a_slot(config.trial).filter(
+            product=product, ends_on__gte=today
+        )
         if product == Product.PROMOTE_EVENT:
             slots = config.promote_daily_slots
             days = [today + timedelta(days=n) for n in range(config.weeks_ahead * 7)]
@@ -348,10 +353,10 @@ def newsletter_sponsor(day):
     return SponsorOrder.objects.running_on(day).filter(product=Product.NEWSLETTER).first()
 
 
-def timeline_ads(now=None):
+def timeline_ads(now=None, trial=False):
     """This week's ads, in the order they were booked."""
     return list(
-        SponsorOrder.objects.running_on(timezone.localdate(now))
+        SponsorOrder.objects.running_on(timezone.localdate(now), trial)
         .filter(product=Product.TIMELINE_AD)
         .order_by("authorized_at", "pk")
     )
@@ -364,14 +369,15 @@ class HouseAd:
 
     price: Decimal
     currency: str
+    is_trial: bool = False
     is_house: bool = True
 
 
-def house_ad(product):
-    config = SponsorConfig.load()
+def house_ad(product, config=None):
+    config = config or SponsorConfig.load()
     if not config.house_ads or not config.sells(product):
         return None
-    return HouseAd(config.price_of(product), config.currency)
+    return HouseAd(config.price_of(product), config.currency, config.trial)
 
 
 # ---------------------------------------------------------------------------
@@ -432,6 +438,12 @@ def current_draft(buyer, product):
 
 def _price(order, config, code):
     """Put the price on an order, inside the transaction that saves it."""
+    order.is_trial = config.trial
+    if config.trial:
+        # Free without touching a code, and with no limit to run into.
+        order.amount, order.list_price, order.code = Decimal("0"), None, None
+        order.currency, order.livemode = config.currency, not config.test_mode
+        return
     # One booking at a time per buyer, so two tabs cannot both be the last.
     get_user_model().objects.select_for_update().filter(pk=order.buyer_id).first()
     limit = at_limit(order.buyer, order.product, config)
@@ -460,7 +472,7 @@ def _submit_free(order):
 
 def start_promotion(event, buyer, starts_on, note="", now=None, code=""):
     """Create the order and open Stripe Checkout; returns (order, next url)."""
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(buyer)
     if not config.on_sale:
         raise SponsorError("Sponsorships are not on sale at the moment.")
     if not promotable(event):
@@ -521,7 +533,7 @@ def save_draft(product, buyer, monday, creative, *, image=None, note="", order=N
     `order` is the draft being changed. A new one replaces any earlier draft of
     the same product, so trying things out never piles up pictures.
     """
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(buyer)
     week = _bookable_week(product, monday, config, now)
     if product == Product.TIMELINE_AD and image is None and not (
         order and SponsorImage.objects.filter(order=order).exists()
@@ -560,7 +572,7 @@ def _own_draft(order, buyer):
 
 def checkout_draft(order, buyer, code=""):
     """The buyer has seen it and wants it; returns (order, next url)."""
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(buyer)
     # Checked again: the week may have gone while they were looking.
     _bookable_week(order.product, order.starts_on, config)
     if order.product == Product.TIMELINE_AD and not SponsorImage.objects.filter(order=order).exists():
@@ -921,8 +933,17 @@ def _check_stripe(o):
         )
 
 
-def _check_can_charge(moderator):
-    if moderator is None or not moderator.has_perm(APPROVE_PERMISSION):
+def may_decide(order, moderator):
+    """Deciding moves money, so it is its own grant, except on a trial."""
+    if moderator is None:
+        return False
+    if order.is_trial:
+        return moderator.is_moderator
+    return moderator.has_perm(APPROVE_PERMISSION)
+
+
+def _check_can_charge(order, moderator):
+    if not may_decide(order, moderator):
         raise SponsorError(
             "Approving or rejecting a sponsorship needs the “approve and charge "
             "sponsorships” permission, because it moves money. Ask an administrator."
@@ -957,7 +978,7 @@ def approve(order, moderator, note="", seen=None):
     The buyer can change an ad until it is decided, so without it a harmless
     ad could be swapped for another between the page and the button.
     """
-    _check_can_charge(moderator)
+    _check_can_charge(order, moderator)
 
     def check(o):
         if o.status != Status.AWAITING_REVIEW:
@@ -1026,7 +1047,7 @@ def reject(order, moderator, reason=""):
     Optional because an ad sent in bad faith is not owed an explanation, and
     one is an invitation to argue. They still hear that nothing was charged.
     """
-    _check_can_charge(moderator)
+    _check_can_charge(order, moderator)
     reason = reason.strip()
 
     def check(o):
@@ -1371,7 +1392,7 @@ def _report_finished(now):
     count = 0
     for pk in SponsorOrder.objects.filter(
         status=Status.APPROVED, ends_on__lt=timezone.localdate(now),
-        results_sent_at__isnull=True,
+        results_sent_at__isnull=True, is_trial=False,
     ).values_list("pk", flat=True):
         with transaction.atomic():
             order = _locked(pk)
@@ -1397,7 +1418,8 @@ def live_placements(event):
     if event is None or event.pk is None:
         return SponsorOrder.objects.none()
     return SponsorOrder.objects.filter(
-        event=event, status=Status.APPROVED, ends_on__gte=timezone.localdate()
+        event=event, status=Status.APPROVED, ends_on__gte=timezone.localdate(),
+        is_trial=False,
     )
 
 
@@ -1445,6 +1467,8 @@ def _mail_buyer(order, kind):
 
 
 def _mail_moderators(order, kind):
+    if order.is_trial:
+        return  # Nobody's money and no clock; the queue shows it.
     from .tasks import email_moderators
 
     transaction.on_commit(lambda: email_moderators.enqueue(order.pk, kind))

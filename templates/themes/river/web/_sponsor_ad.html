@@ -1,12 +1,12 @@
 {# A paid ad between two days. Labelled before anything else is read. #}
 {% load sponsor_money %}
 {% if ad.is_house %}
-<p class="le-house">Your business here{% if ad.price %}, {{ ad.price|money:ad.currency }} a week{% else %}, free for now{% endif %}. <a href="{% url 'sponsor_info' %}">Advertise on {{ SITE_NAME }}</a></p>
+<p class="le-house">Your business here{% if ad.price %}, {{ ad.price|money:ad.currency }} a week{% else %}, free for now{% endif %}. <a href="{% url 'sponsor_info' %}">Advertise on {{ SITE_NAME }}</a>{% if ad.is_trial %} · only moderators see this{% endif %}</p>
 {% else %}
 <article class="le-ad">
     <img src="{{ ad.image_url }}" alt="{{ ad.image_alt }}" loading="lazy">
     <div class="le-ad__txt">
-        <span class="le-ad__label">Sponsored</span>
+        <span class="le-ad__label">Sponsored{% if ad.is_trial %} · only moderators see this{% endif %}</span>
         <h3><a href="{% url 'sponsor_go' ad.pk %}" rel="sponsored nofollow noopener">{{ ad.headline }}</a></h3>
         <p>{{ ad.body }}</p>
         <p class="le-ad__host">{{ ad.link_host }}</p>

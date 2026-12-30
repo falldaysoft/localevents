@@ -901,6 +901,14 @@ view of how full the calendar is. It counts free placements but reports them
 apart, and the warning past `BUSY_ABOVE` only suggests looking at the price: no
 price moves by itself.
 
+**Moderators can try sponsorships before anyone can buy them.** Views read
+`SponsorConfig.load_for(user)`, not `load()`: with `moderator_trial` ticked and
+nothing on sale it is open to a moderator and closed to everyone else. An order
+made that way is `is_trial` for good. It skips Stripe, takes no slot, mails no
+moderator, and `running_on`, `holding_a_slot` and `approved_or_approving` leave
+it out unless asked, so the public page and the weekly email cannot pick one up
+by forgetting to check. Only the front page asks, for a moderator.
+
 **Signing in is a step on the way, never a wall.** The pages that start a
 purchase are not `login_required`: signed out, `sponsors.views._start` says what
 is about to be made, its price and the next open week, then asks for an account.

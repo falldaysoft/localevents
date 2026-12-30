@@ -103,7 +103,7 @@ class SponsorConfigAdmin(SingletonAdmin):
     change_form_template = "admin/sponsors/sponsorconfig/change_form.html"
     readonly_fields = ("stripe_status",)
     fieldsets = (
-        (None, {"fields": ("enabled",)}),
+        (None, {"fields": ("enabled", "moderator_trial")}),
         ("Stripe", {
             "fields": (
                 "stripe_status", "stripe_secret_key", "clear_stripe_secret_key",

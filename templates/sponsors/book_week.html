@@ -3,6 +3,7 @@
 {% block title %}{% if revising %}{% if own %}Change your {{ order.noun }}{% else %}Edit this {{ order.noun }}{% endif %}{% elif is_ad %}Make your ad{% else %}Write your message{% endif %} — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+    {% include "sponsors/_trial.html" %}
     <div class="mx-auto max-w-xl">
         <h1 class="text-3xl font-semibold tracking-tight">{% if revising %}{% if own %}Change your {{ order.noun }}{% else %}Edit this {{ order.noun }}{% endif %}{% elif is_ad %}Make your ad{% else %}Write your message{% endif %}</h1>
         {% if revising %}

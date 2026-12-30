@@ -59,6 +59,12 @@ class SponsorConfig(SingletonModel):
     stripe_webhook_endpoint_id = models.CharField(
         max_length=100, blank=True, editable=False
     )
+    moderator_trial = models.BooleanField(
+        default=False, verbose_name="let moderators try it first",
+        help_text="While sponsorships are off, moderators can book and approve "
+        "them as a trial. No card is asked for, and only moderators see the "
+        "result. Does nothing once sponsorships are on sale.",
+    )
     stripe_account_name = models.CharField(
         max_length=200, blank=True, editable=False,
         help_text="As Stripe reported it on the last connection test.",
@@ -177,9 +183,22 @@ class SponsorConfig(SingletonModel):
         """A key and a webhook: enough to take a payment and hear about it."""
         return bool(self.stripe_secret_key and self.stripe_webhook_secret)
 
+    # Set by `load_for`, for one person's visit; never stored.
+    trial = False
+
+    @classmethod
+    def load_for(cls, user):
+        """The settings as `user` meets them: open, closed, or on trial."""
+        config = cls.load()
+        config.trial = bool(
+            config.moderator_trial and not config.on_sale
+            and getattr(user, "is_authenticated", False) and user.is_moderator
+        )
+        return config
+
     @property
     def on_sale(self):
-        return self.enabled and self.stripe_ready
+        return self.trial or (self.enabled and self.stripe_ready)
 
     def sells(self, product):
         """Is this one product on sale right now?"""
@@ -190,9 +209,10 @@ class SponsorConfig(SingletonModel):
 
             # Selling a spot in an email nobody is sent would take money for
             # nothing, so the weekly email's own switch counts too.
-            return self.newsletter_enabled and SiteConfig.load().digest_enabled
+            # A trial shows everything there is to switch on.
+            return (self.newsletter_enabled or self.trial) and SiteConfig.load().digest_enabled
         if product == SponsorOrder.Product.TIMELINE_AD:
-            return self.ad_enabled
+            return self.ad_enabled or self.trial
         return True
 
     def price_of(self, product):
@@ -224,12 +244,16 @@ class SponsorConfig(SingletonModel):
 
 
 class SponsorOrderQuerySet(models.QuerySet):
+    # A moderator's trial takes no slot and never runs in public, so the three
+    # questions everything else is built on leave it out unless asked.
+
     def awaiting_review(self):
         return self.filter(status=SponsorOrder.Status.AWAITING_REVIEW)
 
-    def holding_a_slot(self):
+    def holding_a_slot(self, trial=False):
         """Orders that count against a day's limit: approved, or about to be."""
         return self.filter(
+            is_trial=trial,
             status__in=[
                 SponsorOrder.Status.AWAITING_REVIEW,
                 SponsorOrder.Status.PROCESSING,
@@ -238,7 +262,7 @@ class SponsorOrderQuerySet(models.QuerySet):
         )
 
     def approved_or_approving(self):
-        return self.filter(
+        return self.filter(is_trial=False).filter(
             models.Q(status=SponsorOrder.Status.APPROVED)
             | models.Q(
                 status=SponsorOrder.Status.PROCESSING,
@@ -249,8 +273,10 @@ class SponsorOrderQuerySet(models.QuerySet):
     def overlapping(self, first, last):
         return self.filter(starts_on__lte=last, ends_on__gte=first)
 
-    def running_on(self, day):
-        return self.filter(
+    def running_on(self, day, trial=False):
+        """What is running that day; `trial` adds what only moderators see."""
+        orders = self if trial else self.filter(is_trial=False)
+        return orders.filter(
             status=SponsorOrder.Status.APPROVED, starts_on__lte=day, ends_on__gte=day
         )
 
@@ -343,6 +369,10 @@ class SponsorOrder(models.Model):
         related_name="orders",
     )
     livemode = models.BooleanField(default=False)
+    is_trial = models.BooleanField(
+        default=False, help_text="Made by a moderator trying it out before it "
+        "was on sale. Free, and shown only to moderators.",
+    )
 
     stripe_checkout_session_id = models.CharField(
         max_length=255, blank=True, db_index=True
@@ -386,7 +416,7 @@ class SponsorOrder(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.get_product_display()} #{self.pk}"
+        return f"{self.get_product_display()} #{self.pk}{' (trial)' if self.is_trial else ''}"
 
     @property
     def days(self):

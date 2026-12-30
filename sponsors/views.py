@@ -88,7 +88,7 @@ def sponsor_info(request):
     `?code=` is an invitation: the link someone is sent with their free week
     in it, so there is nothing to type and every price already reflects it.
     """
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     if not config.on_sale:
         raise Http404
     if request.GET.get("code") and (problem := _remember_code(request, request.GET["code"])):
@@ -127,7 +127,7 @@ def _start(request, product, event=None):
     It says what they are about to make and why an account comes first, and
     both ways on lead back to the page they asked for.
     """
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     weekly = product != SponsorOrder.Product.PROMOTE_EVENT
     return render(request, "sponsors/start.html", {
         "config": config,
@@ -143,7 +143,7 @@ def _start(request, product, event=None):
 
 def pick_event(request):
     """Which of your events? Straight on when there is only one."""
-    if not SponsorConfig.load().on_sale:
+    if not SponsorConfig.load_for(request.user).on_sale:
         raise Http404
     if not request.user.is_authenticated:
         return _start(request, SponsorOrder.Product.PROMOTE_EVENT)
@@ -151,6 +151,7 @@ def pick_event(request):
     if len(events) == 1:
         return redirect("sponsor_promote", slug=events[0].slug)
     return render(request, "sponsors/pick_event.html", {
+        "config": SponsorConfig.load_for(request.user),
         "events": events,
         "waiting": Event.objects.filter(
             submitted_by=request.user, status=Event.Status.PENDING
@@ -171,7 +172,7 @@ def terms(request):
 
 
 def _book_week(request, product, order=None):
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     if not config.sells(product):
         raise Http404
     if not request.user.is_authenticated:
@@ -280,7 +281,7 @@ def _revise(request, order):
 def preview(request, pk):
     """How it will look and how many will see it, before any money is held."""
     order = _draft(request, pk)
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     if request.method == "POST":
         if not request.POST.get("agree"):
             messages.error(request, "Tick the box to agree to the sponsor terms.")
@@ -372,7 +373,7 @@ def ad_image(request, pk):
     people deciding about it. A stranger's upload is not published by being
     uploaded."""
     order = get_object_or_404(SponsorOrder, pk=pk)
-    public = order.is_running
+    public = order.is_running and not order.is_trial
     if not public and not (
         request.user.is_authenticated
         and (order.buyer_id == request.user.pk or request.user.is_moderator)
@@ -399,7 +400,8 @@ def go(request, pk):
     week's email is still in people's inboxes; one that was stopped does not.
     """
     order = get_object_or_404(SponsorOrder.objects.select_related("event"), pk=pk)
-    if order.status != SponsorOrder.Status.APPROVED or not order.has_started:
+    hidden = order.is_trial and not getattr(request.user, "is_moderator", False)
+    if hidden or order.status != SponsorOrder.Status.APPROVED or not order.has_started:
         target = None
     elif order.is_weekly:
         target = order.link_url
@@ -423,7 +425,7 @@ def _listing_url(order):
 
 
 def promote(request, slug):
-    config = SponsorConfig.load()
+    config = SponsorConfig.load_for(request.user)
     if not config.on_sale:
         raise Http404
     event = get_object_or_404(Event, slug=slug, status=Event.Status.PUBLISHED)

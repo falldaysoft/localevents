@@ -16,7 +16,7 @@ from events import interest
 from events.models import Category, Event, Occurrence, Venue, occurrence_overlaps
 from events.services import toggle_interest
 from sponsors.results import record_page
-from sponsors.models import SponsorOrder
+from sponsors.models import SponsorConfig, SponsorOrder
 from sponsors.services import house_ad, timeline_ads
 from sponsors.traffic import record_front_page
 
@@ -42,7 +42,7 @@ def _viewer(request):
     return {"interested_ids": interest.interested_event_ids(request)}
 
 
-def _browse_context(request, preview_event=None):
+def _browse_context(request, preview_event=None, trial=False):
     filters = EventFilter.from_request(request)
     site_config = SiteConfig.load()
     # The horizon is the front page's rule. Any narrowing — a date range, a
@@ -56,6 +56,7 @@ def _browse_context(request, preview_event=None):
             quiet_horizon_days=horizon,
             start=_page_start(request),
             preview_event=preview_event,
+            trial=trial,
         ),
         **_viewer(request),
         # A "Later" link keeps the reader's filters; changing a filter drops
@@ -75,19 +76,20 @@ def index(request):
     HTMX filter changes re-render only the results partial, so the map and the
     filter bar keep their state and the URL stays shareable.
     """
-    context = _browse_context(request)
+    sponsoring = SponsorConfig.load_for(request.user)
+    context = _browse_context(request, trial=sponsoring.trial)
     ads = []
     # The first page only, like the pinned listings; and "hide commercial" is a
     # reader asking not to be sold to, which an ad has to honour before anyone.
     first_page = context["page_from"] is None
     takes_ads = first_page and not context["filters"].hide_commercial
     if takes_ads:
-        running = timeline_ads()
+        running = timeline_ads(trial=sponsoring.trial)
         ads = place_ads(context, running)
         # An empty spot says it can be had, but only on the front page as it
         # comes: someone searching is looking for something else.
         if not running and not context["filters"].is_active:
-            house = house_ad(SponsorOrder.Product.TIMELINE_AD)
+            house = house_ad(SponsorOrder.Product.TIMELINE_AD, sponsoring)
             if house:
                 place_ads(context, [house])
     record_page(request, context, ads)
@@ -164,10 +166,9 @@ def event_detail(request, slug):
 
 def _can_promote(request, event):
     """Offered to whoever may buy it, and to anyone signed out, who may be them."""
-    from sponsors.models import SponsorConfig
     from sponsors.services import may_promote
 
-    if not SponsorConfig.load().on_sale:
+    if not SponsorConfig.load_for(request.user).on_sale:
         return False
     return not request.user.is_authenticated or may_promote(event, request.user)
 
@@ -253,12 +254,11 @@ def my_events(request):
 
     submissions, promotable_ids = None, set()
     if request.user.is_authenticated:
-        from sponsors.models import SponsorConfig
         from sponsors.services import promotable_events
         from submissions.models import Submission
 
         submissions = Submission.objects.filter(submitted_by=request.user).select_related("event")
-        if SponsorConfig.load().on_sale:
+        if SponsorConfig.load_for(request.user).on_sale:
             promotable_ids = {e.pk for e in promotable_events(request.user)}
 
     context.update(

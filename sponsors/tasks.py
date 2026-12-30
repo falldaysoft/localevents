@@ -79,7 +79,8 @@ def email_buyer(order_id, kind):
     if order is None or not order.buyer.email:
         return
     send_mail(
-        subject=BUYER_SUBJECTS[kind].format(site=settings.SITE_NAME),
+        subject=("[Trial] " if order.is_trial else "")
+        + BUYER_SUBJECTS[kind].format(site=settings.SITE_NAME),
         message=render_to_string(f"sponsors/email/{kind}.txt", _context(order)),
         from_email=settings.DEFAULT_FROM_EMAIL,
         recipient_list=[order.buyer.email],

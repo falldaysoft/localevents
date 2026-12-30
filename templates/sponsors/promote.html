@@ -4,6 +4,7 @@
 {% block title %}Promote “{{ event.title }}” — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+    {% include "sponsors/_trial.html" %}
     <div class="mx-auto max-w-xl">
         <p class="text-sm text-slate-500"><a href="{% url 'event_detail' event.slug %}" class="underline">{{ event.title }}</a></p>
         <h1 class="mt-1 text-3xl font-semibold tracking-tight">Promote this event</h1>
@@ -42,7 +43,7 @@
 
                 <p class="text-lg font-semibold">{% include "sponsors/_price.html" %}</p>
                 {% include "sponsors/_agree.html" with noun="promotion" %}
-                <button type="submit" class="btn-primary w-full">{% if quote.is_free %}Send it in{% else %}Continue to payment{% endif %}</button>
+                <button type="submit" class="btn-primary w-full">{% if quote.is_free or config.trial %}Send it in{% else %}Continue to payment{% endif %}</button>
             </form>
             <div class="mt-4" id="code">{% include "sponsors/_code.html" %}</div>
         {% endif %}

@@ -4,6 +4,7 @@
 {% block title %}Pick your event — {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
+    {% include "sponsors/_trial.html" %}
     <div class="mx-auto max-w-xl">
         <h1 class="text-3xl font-semibold tracking-tight">Pick your event</h1>
         {% if waiting %}

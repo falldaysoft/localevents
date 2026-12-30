@@ -106,7 +106,7 @@ def _pinned_featured(featured, now):
     return pinned
 
 
-def _sponsored(filters, now, preview_event=None):
+def _sponsored(filters, now, preview_event=None, trial=False):
     """Events with a paid promotion running today, as this page would show them.
 
     Read through the same filter as everything else, so a promoted concert
@@ -117,7 +117,7 @@ def _sponsored(filters, now, preview_event=None):
     """
     from sponsors.services import promoted_orders
 
-    orders = promoted_orders(now)
+    orders = promoted_orders(now, trial)
     if preview_event is not None:
         orders[preview_event] = 0  # What the preview looks for to scroll to.
     if not orders:
@@ -127,6 +127,7 @@ def _sponsored(filters, now, preview_event=None):
     )
     for event in events:
         event.is_sponsored = True
+        event.is_trial = trial
         event.sponsor_order_id = orders[event.pk]
     return events
 
@@ -166,7 +167,7 @@ def _first_page_floor(today):
     return sunday + timedelta(days=1)
 
 
-def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True, preview_event=None):
+def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True, preview_event=None, trial=False):
     """The listing half of a browse page, for any set of filters.
 
     Shared by the front page and the venue and category pages, so a landing
@@ -190,7 +191,8 @@ def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True, prev
     are not in the date run, so they appear on the first page only. "My events" passes `paged=False`, because
     it decides what has passed by what this returns.
 
-    `preview_event` is shown as if it were promoted, for someone deciding
+    `trial` adds the promotions moderators have made before sponsorships are on
+    sale, for a moderator's own front page. `preview_event` is shown as if it were promoted, for someone deciding
     whether to buy that.
 
     Finding the boundary costs a second pass: a budget-sized slice of each
@@ -204,7 +206,7 @@ def _listing(filters, now, quiet_horizon_days=None, start=None, paged=True, prev
         until = now + timedelta(days=quiet_horizon_days)
     # Paid promotions sit with the featured listings, after the editor's own
     # picks and labelled as sponsored, and leave the date run like them.
-    sponsored = _sponsored(filters, now, preview_event)
+    sponsored = _sponsored(filters, now, preview_event, trial)
     sponsored_ids = [e.pk for e in sponsored]
     quiet_all = filters.quiet(now, until=until).exclude(pk__in=sponsored_ids)
     featured = _pinned_featured(
